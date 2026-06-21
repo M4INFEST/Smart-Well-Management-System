@@ -1,0 +1,1958 @@
+{% extends "base.html" %}
+{% block title %}Crop Intelligence — Smart Well System{% endblock %}
+
+{% block extra_head %}
+<link
+  href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Space+Mono:wght@400;700&family=Inter:wght@300;400;500;600&display=swap"
+  rel="stylesheet">
+<style>
+  /* ── Root Palette ────────────────────────────────────────────────── */
+  :root {
+    --neon-cyan: #00f5ff;
+    --neon-green: #00ff88;
+    --neon-amber: #ffb800;
+    --neon-red: #ff3b3b;
+    --neon-purple: #b560ff;
+    --gray: #7090b0;
+    --bg-deep: rgba(0, 10, 28, 0.95);
+    --card-bg: rgba(5, 18, 45, 0.92);
+    --border: rgba(0, 245, 255, 0.13);
+  }
+
+  /* ── Layout ──────────────────────────────────────────────────────── */
+  .ci-page {
+    font-family: 'Inter', sans-serif;
+  }
+
+  .ci-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .ci-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 22px;
+    font-weight: 900;
+    color: #fff;
+  }
+
+  .ci-subtitle {
+    font-size: 11px;
+    color: var(--gray);
+    margin-top: 2px;
+  }
+
+  /* ── Refresh Strip ───────────────────────────────────────────────── */
+  .refresh-strip {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    background: rgba(0, 20, 50, 0.8);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 14px;
+    font-size: 12px;
+  }
+
+  .refresh-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--neon-green);
+    box-shadow: 0 0 8px rgba(0, 255, 136, .8);
+    animation: pulse-dot 2s infinite;
+    flex-shrink: 0;
+  }
+
+  @keyframes pulse-dot {
+
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1)
+    }
+
+    50% {
+      opacity: .4;
+      transform: scale(.7)
+    }
+  }
+
+  .refresh-countdown {
+    font-family: 'Orbitron', monospace;
+    color: var(--neon-cyan);
+    font-size: 13px;
+  }
+
+  .refresh-progress {
+    flex: 1;
+    height: 4px;
+    background: rgba(0, 0, 0, .4);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .refresh-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--neon-cyan), var(--neon-green));
+    border-radius: 2px;
+    transition: width 1s linear;
+  }
+
+  .refresh-btn {
+    background: rgba(0, 245, 255, .1);
+    border: 1px solid rgba(0, 245, 255, .25);
+    border-radius: 6px;
+    color: var(--neon-cyan);
+    font-size: 11px;
+    padding: 4px 12px;
+    cursor: pointer;
+    font-family: 'Orbitron', monospace;
+    letter-spacing: .5px;
+    transition: all .2s;
+  }
+
+  .refresh-btn:hover {
+    background: rgba(0, 245, 255, .2);
+  }
+
+  /* ── Summary Bar ─────────────────────────────────────────────────── */
+  .summary-bar {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  @media(max-width:800px) {
+    .summary-bar {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  .sum-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    text-align: center;
+  }
+
+  .sum-val {
+    font-family: 'Orbitron', monospace;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .sum-lbl {
+    font-size: 9px;
+    color: var(--gray);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-top: 4px;
+    font-family: 'Orbitron', monospace;
+  }
+
+  /* ── Selector Row ────────────────────────────────────────────────── */
+  .selector-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+
+  .crop-main-select {
+    flex: 1;
+    min-width: 220px;
+    font-family: 'Orbitron', monospace;
+    font-size: 13px;
+    background: rgba(0, 245, 255, .05);
+    border: 1px solid rgba(0, 245, 255, .3);
+    color: var(--neon-cyan);
+    border-radius: 8px;
+    padding: 10px 14px;
+    cursor: pointer;
+    transition: all .2s;
+  }
+
+  .crop-main-select:focus {
+    outline: none;
+    border-color: var(--neon-cyan);
+    box-shadow: 0 0 12px rgba(0, 245, 255, .2);
+  }
+
+  /* ── Cards ───────────────────────────────────────────────────────── */
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+
+  .card-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--neon-cyan);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .mb-12 {
+    margin-bottom: 12px;
+  }
+
+  /* ── Grid helpers ────────────────────────────────────────────────── */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  .grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+
+  @media(max-width:800px) {
+
+    .grid-2,
+    .grid-3,
+    .grid-4 {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* ── Mini stat box ───────────────────────────────────────────────── */
+  .stat-mini {
+    background: rgba(0, 20, 50, .7);
+    border: 1px solid rgba(0, 245, 255, .1);
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+  }
+
+  .stat-mini-val {
+    font-family: 'Orbitron', monospace;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .stat-mini-lbl {
+    font-size: 9px;
+    color: var(--gray);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-top: 2px;
+  }
+
+  /* ── Form ────────────────────────────────────────────────────────── */
+  .form-group {
+    margin-bottom: 10px;
+  }
+
+  .form-label {
+    display: block;
+    font-size: 10px;
+    color: var(--gray);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 5px;
+    font-family: 'Orbitron', monospace;
+  }
+
+  .form-control {
+    width: 100%;
+    background: rgba(0, 20, 50, .8);
+    border: 1px solid rgba(0, 245, 255, .2);
+    border-radius: 7px;
+    color: #e0f0ff;
+    font-size: 12px;
+    padding: 8px 10px;
+    font-family: 'Inter', sans-serif;
+    transition: border-color .2s;
+    box-sizing: border-box;
+  }
+
+  .form-control:focus {
+    outline: none;
+    border-color: var(--neon-cyan);
+    box-shadow: 0 0 8px rgba(0, 245, 255, .15);
+  }
+
+  .form-control option {
+    background: #071630;
+  }
+
+  .detail-form-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+
+  @media(max-width:900px) {
+    .detail-form-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+
+  /* ── Buttons ─────────────────────────────────────────────────────── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 18px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all .2s;
+    font-family: 'Orbitron', monospace;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, rgba(0, 245, 255, .2), rgba(0, 245, 255, .08));
+    border: 1px solid rgba(0, 245, 255, .4);
+    color: var(--neon-cyan);
+  }
+
+  .btn-primary:hover {
+    background: linear-gradient(135deg, rgba(0, 245, 255, .35), rgba(0, 245, 255, .15));
+    box-shadow: 0 0 16px rgba(0, 245, 255, .25);
+  }
+
+  .btn-success {
+    background: linear-gradient(135deg, rgba(0, 255, 136, .2), rgba(0, 255, 136, .08));
+    border: 1px solid rgba(0, 255, 136, .4);
+    color: var(--neon-green);
+  }
+
+  .btn-success:hover {
+    background: linear-gradient(135deg, rgba(0, 255, 136, .35), rgba(0, 255, 136, .15));
+  }
+
+  .btn-outline {
+    background: transparent;
+    border: 1px solid rgba(0, 245, 255, .25);
+    color: var(--gray);
+  }
+
+  .btn-outline:hover {
+    border-color: rgba(0, 245, 255, .5);
+    color: var(--neon-cyan);
+  }
+
+  .btn-sm {
+    padding: 5px 12px;
+    font-size: 10px;
+  }
+
+  .btn-xs {
+    padding: 3px 8px;
+    font-size: 9px;
+  }
+
+  .btn-danger {
+    background: linear-gradient(135deg, rgba(255, 59, 59, .2), rgba(255, 59, 59, .08));
+    border: 1px solid rgba(255, 59, 59, .4);
+    color: var(--neon-red);
+  }
+
+  /* ── Stage Timeline ──────────────────────────────────────────────── */
+  .stage-timeline {
+    display: flex;
+    gap: 0;
+    position: relative;
+    margin: 12px 0;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .stage-seg {
+    flex: 1;
+    padding: 9px 0;
+    text-align: center;
+    font-size: 8px;
+    font-family: 'Orbitron', monospace;
+    font-weight: 700;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+    position: relative;
+    border-right: 1px solid rgba(0, 0, 0, .3);
+    cursor: default;
+  }
+
+  .stage-seg:last-child {
+    border-right: none;
+  }
+
+  .stage-seg.current {
+    box-shadow: 0 0 14px rgba(0, 245, 255, .3) inset;
+  }
+
+  .stage-arrow {
+    position: absolute;
+    bottom: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 7px solid;
+    z-index: 2;
+  }
+
+  /* ── Gauge SVG ───────────────────────────────────────────────────── */
+  .gauge-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* ── ET bars ─────────────────────────────────────────────────────── */
+  .et-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .et-bar-label {
+    width: 70px;
+    font-size: 11px;
+    color: #A8BDD8;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .et-bar-track {
+    flex: 1;
+    height: 9px;
+    background: rgba(0, 0, 0, .35);
+    border-radius: 5px;
+    overflow: hidden;
+  }
+
+  .et-bar-fill {
+    height: 100%;
+    border-radius: 5px;
+    transition: width .8s;
+  }
+
+  .et-bar-val {
+    width: 55px;
+    font-family: 'Orbitron', monospace;
+    font-size: 10px;
+    color: var(--neon-cyan);
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  /* ── Tables ──────────────────────────────────────────────────────── */
+  .irr-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+
+  .irr-table th {
+    background: rgba(0, 20, 50, .9);
+    color: var(--neon-cyan);
+    padding: 6px 8px;
+    text-align: left;
+    font-family: 'Orbitron', monospace;
+    font-size: 8px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border-bottom: 1px solid rgba(0, 245, 255, .2);
+  }
+
+  .irr-table td {
+    padding: 6px 8px;
+    border-bottom: 1px solid rgba(0, 245, 255, .05);
+    color: #A8BDD8;
+  }
+
+  .irr-table tr:hover td {
+    background: rgba(0, 245, 255, .03);
+  }
+
+  .row-anomaly {
+    background: rgba(255, 184, 0, .04) !important;
+    border-left: 2px solid var(--neon-amber) !important;
+  }
+
+  /* ── Recs ────────────────────────────────────────────────────────── */
+  .rec-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 9px;
+    margin-bottom: 8px;
+    border: 1px solid;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .rec-item.HIGH {
+    background: rgba(255, 59, 59, .08);
+    border-color: rgba(255, 59, 59, .3);
+    color: #ffaaaa;
+  }
+
+  .rec-item.MEDIUM {
+    background: rgba(255, 184, 0, .07);
+    border-color: rgba(255, 184, 0, .3);
+    color: #ffe8a0;
+  }
+
+  .rec-item.LOW {
+    background: rgba(0, 143, 255, .07);
+    border-color: rgba(0, 143, 255, .25);
+    color: #a8d0ff;
+  }
+
+  .rec-item.OK {
+    background: rgba(0, 255, 136, .06);
+    border-color: rgba(0, 255, 136, .25);
+    color: #a0ffcc;
+  }
+
+  /* ── ML Panel ────────────────────────────────────────────────────── */
+  .ml-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    background: rgba(181, 96, 255, .15);
+    border: 1px solid rgba(181, 96, 255, .4);
+    border-radius: 20px;
+    font-size: 9px;
+    font-family: 'Orbitron', monospace;
+    color: var(--neon-purple);
+    letter-spacing: .5px;
+    text-transform: uppercase;
+  }
+
+  .pest-prob-bar {
+    height: 5px;
+    border-radius: 3px;
+    background: var(--neon-purple);
+    margin-top: 3px;
+    transition: width .5s;
+  }
+
+  /* ── Risk gauges ─────────────────────────────────────────────────── */
+  .risk-gauge-wrap {
+    background: rgba(0, 20, 50, .7);
+    border: 1px solid rgba(0, 245, 255, .1);
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+  }
+
+  /* ── 7-day timeline ──────────────────────────────────────────────── */
+  .timeline-cards {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+  }
+
+  .timeline-card {
+    flex-shrink: 0;
+    width: 148px;
+    background: rgba(0, 20, 50, .7);
+    border-radius: 9px;
+    padding: 10px;
+    border: 1px solid rgba(0, 245, 255, .15);
+    transition: border-color .2s;
+  }
+
+  .timeline-card.today {
+    border-color: var(--neon-cyan);
+    background: rgba(0, 245, 255, .06);
+  }
+
+  .timeline-card.has-action {
+    border-color: var(--neon-amber);
+  }
+
+  .timeline-card.high-risk {
+    border-color: var(--neon-red);
+  }
+
+  .tl-date {
+    font-family: 'Orbitron', monospace;
+    font-size: 9px;
+    color: var(--neon-cyan);
+    margin-bottom: 5px;
+  }
+
+  .tl-action {
+    font-size: 10px;
+    color: #E0F0FF;
+    padding: 2px 0;
+    line-height: 1.4;
+  }
+
+  .tl-note {
+    font-size: 9px;
+    color: var(--gray);
+    margin-top: 5px;
+    border-top: 1px solid rgba(0, 245, 255, .06);
+    padding-top: 4px;
+  }
+
+  /* ── Trace ───────────────────────────────────────────────────────── */
+  .trace-log {
+    max-height: 200px;
+    overflow-y: auto;
+    font-family: 'Space Mono', monospace;
+    font-size: 9px;
+    background: rgba(0, 0, 0, .5);
+    padding: 10px;
+    border-radius: 6px;
+    line-height: 1.6;
+    border: 1px solid rgba(0, 245, 255, .08);
+  }
+
+  /* ── Modal ───────────────────────────────────────────────────────── */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .75);
+    z-index: 9000;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-overlay.open {
+    display: flex;
+  }
+
+  .modal-box {
+    background: rgba(5, 18, 45, .98);
+    border: 1px solid rgba(0, 245, 255, .25);
+    border-radius: 16px;
+    padding: 24px;
+    position: relative;
+    max-height: 90vh;
+    overflow-y: auto;
+  }
+
+  .modal-close {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    background: none;
+    border: none;
+    color: var(--gray);
+    font-size: 18px;
+    cursor: pointer;
+  }
+
+  .modal-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 14px;
+    color: var(--neon-cyan);
+    margin-bottom: 16px;
+    font-weight: 700;
+  }
+
+  /* ── Alert bars ──────────────────────────────────────────────────── */
+  .water-alert-bar {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    margin-bottom: 14px;
+    border: 1px solid;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .water-alert-bar.critical {
+    background: rgba(255, 59, 59, .1);
+    border-color: rgba(255, 59, 59, .4);
+    color: var(--neon-red);
+  }
+
+  .water-alert-bar.marginal {
+    background: rgba(255, 184, 0, .08);
+    border-color: rgba(255, 184, 0, .4);
+    color: var(--neon-amber);
+  }
+
+  .water-alert-bar.ok {
+    background: rgba(0, 255, 136, .06);
+    border-color: rgba(0, 255, 136, .3);
+    color: var(--neon-green);
+  }
+
+  /* ── KNN table ───────────────────────────────────────────────────── */
+  .knn-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .knn-table th {
+    background: rgba(0, 20, 50, .9);
+    color: var(--neon-cyan);
+    padding: 8px 10px;
+    text-align: left;
+    font-family: 'Orbitron', monospace;
+    font-size: 8px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border-bottom: 1px solid rgba(0, 245, 255, .2);
+  }
+
+  .knn-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(0, 245, 255, .05);
+    color: #A8BDD8;
+    font-size: 12px;
+    vertical-align: middle;
+  }
+
+  .sim-bar {
+    display: inline-block;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--neon-cyan);
+    vertical-align: middle;
+    margin-right: 5px;
+  }
+
+  /* ── Loading ─────────────────────────────────────────────────────── */
+  .loading-pulse {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 40px;
+    color: var(--gray);
+    font-size: 13px;
+  }
+
+  .loading-pulse span {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--neon-cyan);
+    animation: loading-bounce .8s ease-in-out infinite;
+  }
+
+  .loading-pulse span:nth-child(2) {
+    animation-delay: .15s
+  }
+
+  .loading-pulse span:nth-child(3) {
+    animation-delay: .30s
+  }
+
+  @keyframes loading-bounce {
+
+    0%,
+    80%,
+    100% {
+      transform: scale(0);
+      opacity: .3
+    }
+
+    40% {
+      transform: scale(1);
+      opacity: 1
+    }
+  }
+
+  /* ── Weather strip ───────────────────────────────────────────────── */
+  .weather-strip {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .weather-day {
+    flex-shrink: 0;
+    width: 80px;
+    background: rgba(0, 20, 50, .7);
+    border: 1px solid rgba(0, 245, 255, .1);
+    border-radius: 8px;
+    padding: 8px 6px;
+    text-align: center;
+  }
+
+  .weather-day.today {
+    border-color: var(--neon-cyan);
+    background: rgba(0, 245, 255, .07);
+  }
+
+  /* ── Misc ────────────────────────────────────────────────────────── */
+  .text-cyan {
+    color: var(--neon-cyan);
+  }
+
+  .text-green {
+    color: var(--neon-green);
+  }
+
+  .text-amber {
+    color: var(--neon-amber);
+  }
+
+  .text-red {
+    color: var(--neon-red);
+  }
+
+  .text-gray {
+    color: var(--gray);
+  }
+
+  .text-center {
+    text-align: center;
+  }
+
+  .fw-700 {
+    font-weight: 700;
+  }
+
+  .fs-9 {
+    font-size: 9px;
+  }
+
+  .fs-10 {
+    font-size: 10px;
+  }
+
+  .fs-11 {
+    font-size: 11px;
+  }
+
+  .fs-12 {
+    font-size: 12px;
+  }
+
+  .fs-18 {
+    font-size: 18px;
+  }
+
+  .fs-22 {
+    font-size: 22px;
+  }
+
+  .mt-8 {
+    margin-top: 8px;
+  }
+
+  .mt-10 {
+    margin-top: 10px;
+  }
+
+  .mb-8 {
+    margin-bottom: 8px;
+  }
+
+  .uppercase {
+    text-transform: uppercase;
+  }
+
+  .letter-spacing-1 {
+    letter-spacing: 1px;
+  }
+
+  .mono {
+    font-family: 'Orbitron', monospace;
+  }
+
+  .flex-between {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 5px;
+    font-size: 10px;
+    font-weight: 600;
+  }
+
+  .badge-success {
+    background: rgba(0, 255, 136, .15);
+    color: var(--neon-green);
+    border: 1px solid rgba(0, 255, 136, .3);
+  }
+
+  .badge-danger {
+    background: rgba(255, 59, 59, .15);
+    color: var(--neon-red);
+    border: 1px solid rgba(255, 59, 59, .3);
+  }
+
+  .badge-warning {
+    background: rgba(255, 184, 0, .15);
+    color: var(--neon-amber);
+    border: 1px solid rgba(255, 184, 0, .3);
+  }
+
+  .badge-info {
+    background: rgba(0, 143, 255, .15);
+    color: #6ab0ff;
+    border: 1px solid rgba(0, 143, 255, .3);
+  }
+
+  .badge-purple {
+    background: rgba(181, 96, 255, .15);
+    color: var(--neon-purple);
+    border: 1px solid rgba(181, 96, 255, .3);
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+  }
+
+  .page-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 22px;
+    font-weight: 900;
+    color: #fff;
+  }
+
+  .page-subtitle {
+    font-size: 11px;
+    color: var(--gray);
+    margin-top: 2px;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="ci-page">
+
+  <!-- ── Header ────────────────────────────────────────────────────── -->
+  <div class="ci-header">
+    <div>
+      <div class="page-title">🌾 Crop Intelligence</div>
+      <div class="page-subtitle">FAO-56 Water Balance · LightGBM Pest AI · Ensemble Fertilizer · 7-Day Planning</div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+      <span id="weather-badge"
+        style="display:none;padding:4px 12px;background:rgba(0,245,255,.08);border:1px solid rgba(0,245,255,.2);border-radius:20px;font-size:12px;font-weight:600;color:var(--neon-cyan);font-family:'Orbitron',monospace;"></span>
+      <button class="btn btn-outline btn-sm" onclick="openKNN()">🔍 Crop Matcher</button>
+      <button class="btn btn-primary btn-sm" onclick="forceRefresh()">⚡ Refresh</button>
+    </div>
+  </div>
+
+  <!-- ── Refresh strip ──────────────────────────────────────────────── -->
+  <div class="refresh-strip">
+    <div class="refresh-dot"></div>
+    <span style="color:var(--gray);">Live data · refresh in</span>
+    <span class="refresh-countdown" id="refresh-countdown">60:00</span>
+    <div class="refresh-progress">
+      <div class="refresh-progress-fill" id="refresh-progress-fill" style="width:100%;"></div>
+    </div>
+    <span style="color:var(--gray);font-size:11px;" id="last-computed">—</span>
+    <button class="refresh-btn" onclick="forceRefresh()">↺ Now</button>
+  </div>
+
+  <!-- ── Degraded banner ────────────────────────────────────────────── -->
+  <div id="weather-degraded-banner"
+    style="display:none;align-items:center;gap:10px;padding:12px 16px;background:rgba(255,59,59,.08);border:1px solid rgba(255,59,59,.35);border-radius:10px;margin-bottom:14px;font-size:12px;color:#ffaaaa;">
+    ⚠️ <b>Weather API Unavailable:</b> Water requirements, 7-day plan, and risk calculations are suspended. Enter farm
+    location in Settings to enable live weather.
+  </div>
+
+  <!-- ── Missing farm data warning ─────────────────────────────────── -->
+  <div id="missing-farm-banner"
+    style="display:none;align-items:center;gap:10px;padding:10px 16px;background:rgba(255,184,0,.07);border:1px solid rgba(255,184,0,.3);border-radius:10px;margin-bottom:14px;font-size:11px;color:var(--neon-amber);">
+    ⚠️ <span id="missing-farm-text"></span>
+  </div>
+
+  <!-- ── Alert bar ──────────────────────────────────────────────────── -->
+  <div class="water-alert-bar" id="water-alert-bar">
+    <span id="water-alert-icon" style="font-size:18px;">💧</span>
+    <span id="water-alert-text"></span>
+  </div>
+
+  <!-- ── Summary bar ───────────────────────────────────────────────── -->
+  <div class="summary-bar" id="summary-bar">
+    <div class="sum-card">
+      <div class="sum-val text-cyan" id="sum-well-level">—</div>
+      <div class="sum-lbl">Well Level (m)</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-val text-cyan" id="sum-well-vol">—</div>
+      <div class="sum-lbl">Usable Vol (m³)</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-val" id="sum-total-need">—</div>
+      <div class="sum-lbl">Season Need (m³)</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-val" id="sum-coverage">—</div>
+      <div class="sum-lbl">Coverage %</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-val" id="sum-eto">—</div>
+      <div class="sum-lbl">ETo Today (mm)</div>
+    </div>
+  </div>
+
+  <!-- ── Selector row ──────────────────────────────────────────────── -->
+  <div class="selector-row" id="selector-row">
+    <select class="crop-main-select" id="main-crop-select" onchange="switchCropView(this.value)">
+      <option value="all">🌐 All Crops Overview</option>
+    </select>
+    <button class="btn btn-outline btn-sm" id="btn-prev" onclick="navCrop(-1)" style="display:none;">◀ Prev</button>
+    <button class="btn btn-outline btn-sm" id="btn-next" onclick="navCrop(1)" style="display:none;">Next ▶</button>
+  </div>
+
+  <!-- ── Loading state ──────────────────────────────────────────────── -->
+  <div id="loading-state" class="card" style="display:none;">
+    <div class="loading-pulse"><span></span><span></span><span></span><span style="margin-left:10px;">Computing crop
+        states…</span></div>
+  </div>
+
+  <!-- ── All Crops Panel ────────────────────────────────────────────── -->
+  <div id="all-crops-panel">
+    <div class="grid-2 mb-12">
+      <div class="card">
+        <div class="card-title">📊 Area & Water Distribution</div>
+        <div id="all-crops-distribution" style="margin-top:12px;"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">📋 Quick Status Grid</div>
+        <div class="table-wrap">
+          <table class="irr-table" style="margin-top:10px;">
+            <thead>
+              <tr>
+                <th>Crop</th>
+                <th>Area</th>
+                <th>Stage</th>
+                <th>Coverage</th>
+                <th>Yield Est.</th>
+                <th>Pest AI</th>
+              </tr>
+            </thead>
+            <tbody id="all-crops-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div id="all-crops-empty" style="display:none;" class="card">
+      <div style="text-align:center;padding:40px;color:var(--gray);">
+        <div style="font-size:48px;margin-bottom:12px;">🌱</div>
+        <div style="font-family:'Orbitron',monospace;font-size:14px;margin-bottom:8px;">No Crops Configured</div>
+        <div style="font-size:12px;">Go to Farm Management to add crops first.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Per-Crop Panel Container ──────────────────────────────────── -->
+  <div id="crop-panels-container"></div>
+
+  <!-- ── Weather Card ──────────────────────────────────────────────── -->
+  <div class="card mb-12" id="weather-card" style="display:none;">
+    <div class="card-header">
+      <div class="card-title">🌤️ 7-Day Weather & ETo Forecast</div>
+      <span class="fs-11 text-gray" id="weather-source">—</span>
+    </div>
+    <div class="weather-strip" id="weather-strip"></div>
+  </div>
+
+  <!-- ── KNN Modal ──────────────────────────────────────────────────── -->
+  <div class="modal-overlay" id="knn-modal">
+    <div class="modal-box" style="width:min(660px,96vw);">
+      <button class="modal-close" onclick="closeKNN()">✕</button>
+      <div class="modal-title">🔍 KNN Crop Matcher — Cosine Similarity</div>
+      <div class="grid-3" style="margin-bottom:14px;">
+        <div class="form-group"><label class="form-label">Water Need (mm)</label><input class="form-control"
+            id="knn-water" type="number" value="500" /></div>
+        <div class="form-group"><label class="form-label">Kc Mid</label><input class="form-control" id="knn-kc"
+            type="number" step="0.05" value="1.0" /></div>
+        <div class="form-group"><label class="form-label">Duration (days)</label><input class="form-control"
+            id="knn-days" type="number" value="120" /></div>
+      </div>
+      <button class="btn btn-primary" onclick="runKNN()" style="margin-bottom:14px;">▶ Find Similar Crops</button>
+      <div id="knn-result"></div>
+    </div>
+  </div>
+
+</div><!-- end ci-page -->
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    'use strict';
+
+    /* ── Constants ─────────────────────────────────────────────────── */
+    var REFRESH_TTL = 3600;
+    var STAGE_COLORS = {
+      Sowing: '#64748B', Germination: '#3B82F6', Vegetative: '#22C55E', Flowering: '#EC4899',
+      'Grain Fill': '#F97316', Maturity: '#EAB308', Harvest: '#84CC16', Establishment: '#3B82F6',
+      Seedling: '#3B82F6', Tillering: '#16a34a', Fruiting: '#ef4444', Ripening: '#d97706',
+      'Grand Growth': '#15803d', 'Boll Opening': '#92400e', 'Pod Fill': '#b45309',
+      Pegging: '#7c3aed', 'Rhizome Dev': '#0891b2', 'Fruit Growth': '#db2777', Yearly: '#059669',
+    };
+    var CROP_ICONS = {
+      Rice: '🌾', Wheat: '🌿', Maize: '🌽', Sugarcane: '🎋', Cotton: '🌱', Groundnut: '🥜',
+      Pulses: '🫘', Sorghum: '🌾', Sunflower: '🌻', Vegetables: '🥬', Ragi: '🌾', Banana: '🍌',
+      Turmeric: '🌿', Coconut: '🥥', Tomato: '🍅'
+    };
+
+    /* ── State ──────────────────────────────────────────────────────── */
+    var _liveData = null;
+    var _soilTypes = [];
+    var _crops = [];
+    var _activeIdx = -1; // -1 = all
+    var _timerSec = 0, _totalTTL = REFRESH_TTL, _timerHandle = null;
+    var _currentAbort = null;
+
+    /* ── Helpers ────────────────────────────────────────────────────── */
+    function _el(id) { return document.getElementById(id); }
+    function _setText(id, v) { var e = _el(id); if (e) e.textContent = v; }
+    function _setHTML(id, v) { var e = _el(id); if (e) e.innerHTML = v; }
+    function _fmt(v, d) { return isNaN(v) ? '—' : parseFloat(v).toFixed(d == null ? 1 : d); }
+    function _fmtN(v, d) { return isNaN(v) || v == null ? '—' : parseFloat(v).toFixed(d == null ? 1 : d); }
+    function _color(n, type) {
+      if (type === 'coverage') return n >= 85 ? 'var(--neon-green)' : n >= 60 ? 'var(--neon-amber)' : 'var(--neon-red)';
+      if (type === 'risk') return n >= 80 ? 'var(--neon-red)' : n >= 60 ? '#ff9500' : n >= 35 ? 'var(--neon-amber)' : 'var(--neon-green)';
+      return 'var(--neon-cyan)';
+    }
+    function _progressBar(pct, color, h) {
+      h = h || 8;
+      return '<div style="background:rgba(0,0,0,.35);border-radius:4px;height:' + h + 'px;overflow:hidden;">' +
+        '<div style="width:' + Math.min(100, Math.max(0, pct)) + '%;height:100%;background:' + color +
+        ';border-radius:4px;box-shadow:0 0 5px ' + color + '55;transition:width .8s;"></div></div>';
+    }
+    function _miniStat(label, unit, value, color) {
+      return '<div class="stat-mini"><div class="stat-mini-val" style="color:' + color + ';">' + value + '</div>' +
+        '<div class="stat-mini-lbl">' + label + (unit ? ' (' + unit + ')' : '') + '</div></div>';
+    }
+    function _elVal(id) { var e = _el(id); return e ? e.value : ''; }
+
+    /* ── API ────────────────────────────────────────────────────────── */
+    var api = {
+      post: function (url, body) {
+        return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+      }
+    };
+
+    /* ── Timer ──────────────────────────────────────────────────────── */
+    function _startTimer(sec) {
+      if (_timerHandle) clearInterval(_timerHandle);
+      _timerSec = sec; _totalTTL = _liveData ? (_liveData.next_refresh_sec || REFRESH_TTL) : REFRESH_TTL;
+      _timerHandle = setInterval(function () {
+        _timerSec = Math.max(0, _timerSec - 1);
+        var mm = Math.floor(_timerSec / 60), ss = _timerSec % 60;
+        _setText('refresh-countdown', (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss);
+        var fill = _el('refresh-progress-fill');
+        if (fill) fill.style.width = (_timerSec / _totalTTL * 100) + '%';
+        if (_timerSec <= 0) { clearInterval(_timerHandle); fetchLiveAnalysis(false); }
+      }, 1000);
+    }
+
+    /* ── Fetch ──────────────────────────────────────────────────────── */
+    function fetchLiveAnalysis(force) {
+      if (_currentAbort) { _currentAbort.abort(); }
+      _currentAbort = new AbortController();
+      var signal = _currentAbort.signal;
+      var url = '/api/crop/live-analysis' + (force ? '?force=true' : '');
+      _el('loading-state').style.display = 'block';
+      fetch(url, { signal: signal })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          _currentAbort = null;
+          _el('loading-state').style.display = 'none';
+          _liveData = data;
+          renderAll(data);
+          _startTimer(data.next_refresh_sec || REFRESH_TTL);
+          _setText('last-computed', 'Updated: ' + (data.computed_at || '—').replace('T', ' ').slice(0, 19));
+        })
+        .catch(function (err) {
+          if (err.name === 'AbortError') return;
+          _currentAbort = null;
+          _el('loading-state').style.display = 'none';
+          _setText('refresh-countdown', 'ERROR — retry 60s');
+          _startTimer(60);
+        });
+    }
+
+    function fetchRegisteredCrops() {
+      return fetch('/api/crop/registered-crops').then(function (r) { return r.json(); }).then(function (d) { _crops = d.crops || []; return _crops; });
+    }
+    function fetchSoilTypes() {
+      return fetch('/api/crop/crop-details').then(function (r) { return r.json(); }).then(function (d) {
+        _soilTypes = d.soil_types || [];
+        _populateSoilSel('knn-soil', _soilTypes, '— Any soil —');
+      });
+    }
+
+    /* ── Soil dropdown ──────────────────────────────────────────────── */
+    function _populateSoilSel(id, soils, placeholder) {
+      var sel = _el(id); if (!sel) return;
+      var html = placeholder ? '<option value="">' + placeholder + '</option>' : '';
+      soils.forEach(function (s) { html += '<option value="' + s + '">' + s + '</option>'; });
+      sel.innerHTML = html;
+    }
+
+    /* ── Master render ──────────────────────────────────────────────── */
+    function renderAll(data) {
+      // Degraded banner
+      var wb = _el('weather-degraded-banner');
+      if (wb) wb.style.display = data.weather_status === 'degraded' ? 'flex' : 'none';
+
+      // Missing farm data
+      if (data.missing_farm_data && data.missing_farm_data.length > 0) {
+        var mb = _el('missing-farm-banner');
+        if (mb) { mb.style.display = 'flex'; _setText('missing-farm-text', '⚠️ Missing farm data: ' + data.missing_farm_data.join(', ') + '. Go to Well Management / Farm Setup to configure.'); }
+      }
+
+      renderSummaryBar(data);
+      renderAlertBar(data);
+      renderWeather(data);
+
+      var crops = data.crops || [];
+      populateCropSelector(crops);
+
+      if (crops.length === 0) {
+        _el('all-crops-panel').style.display = 'block';
+        _el('all-crops-empty').style.display = 'block';
+        _el('crop-panels-container').innerHTML = '';
+        _el('btn-prev').style.display = 'none';
+        _el('btn-next').style.display = 'none';
+        return;
+      }
+      _el('all-crops-empty').style.display = 'none';
+      _el('btn-prev').style.display = 'inline-flex';
+      _el('btn-next').style.display = 'inline-flex';
+
+      renderAllCropsSummary(crops);
+      renderCropPanels(crops);
+
+      if (_activeIdx === -1) {
+        showAllCropsView();
+      } else if (_activeIdx >= 0 && _activeIdx < crops.length) {
+        showCropPanel(_activeIdx);
+      } else {
+        showAllCropsView();
+      }
+    }
+
+    /* ── Summary bar ────────────────────────────────────────────────── */
+    function renderSummaryBar(data) {
+      _setText('sum-well-level', data.well_level_m != null ? _fmt(data.well_level_m, 2) + ' m' : '—');
+      _setText('sum-well-vol', data.well_usable_volume_m3 != null ? _fmt(data.well_usable_volume_m3, 0) : '—');
+      _setText('sum-total-need', _fmt(data.total_irrigation_needed_m3, 0));
+      var cov = data.overall_coverage_pct || 0;
+      var covEl = _el('sum-coverage');
+      if (covEl) { covEl.textContent = _fmt(cov, 1) + '%'; covEl.style.color = _color(cov, 'coverage'); }
+      _setText('sum-eto', _fmt(data.eto_today_mm, 2));
+    }
+
+    /* ── Alert bar ──────────────────────────────────────────────────── */
+    function renderAlertBar(data) {
+      var bar = _el('water-alert-bar'); if (!bar) return;
+      var cov = data.overall_coverage_pct || 100;
+      bar.style.display = 'flex';
+      if (!data.overall_sufficient || cov < 60) {
+        bar.className = 'water-alert-bar critical';
+        _setText('water-alert-icon', '🚨');
+        _setText('water-alert-text', 'Well INSUFFICIENT — Coverage ' + _fmt(cov) + '% · Deficit: ' + _fmt((data.total_irrigation_needed_m3 || 0) - (data.well_usable_volume_m3 || 0), 0) + ' m³');
+      } else if (cov < 85) {
+        bar.className = 'water-alert-bar marginal';
+        _setText('water-alert-icon', '⚠️');
+        _setText('water-alert-text', 'Marginal coverage at ' + _fmt(cov) + '%. Plan supplemental irrigation.');
+      } else {
+        bar.className = 'water-alert-bar ok';
+        _setText('water-alert-icon', '✅');
+        _setText('water-alert-text', 'Well sufficient — ' + _fmt(cov) + '% seasonal coverage');
+      }
+    }
+
+    /* ── Weather ────────────────────────────────────────────────────── */
+    function renderWeather(data) {
+      var forecast = data.weather_forecast_7d || [];
+      if (!forecast.length) return;
+      var wb = _el('weather-badge');
+      if (wb && forecast[0]) {
+        var d0 = forecast[0];
+        var icon = d0.condition === 'Rainy' ? '🌧️' : d0.condition === 'Cloudy' ? '⛅' : '☀️';
+        wb.style.display = 'inline-flex';
+        wb.textContent = icon + ' ' + _fmt(d0.temp_max, 0) + '° ETo ' + _fmt(d0.eto_mm, 1) + 'mm';
+      }
+      var card = _el('weather-card'); if (card) card.style.display = 'block';
+      _setText('weather-source', 'Open-Meteo · FAO-56 ETo · ' + forecast.length + '-day');
+      var strip = _el('weather-strip'); if (!strip) return;
+      strip.innerHTML = forecast.map(function (d, i) {
+        var ic = d.condition === 'Rainy' ? '🌧️' : d.condition === 'Cloudy' ? '⛅' : '☀️';
+        return '<div class="weather-day' + (i === 0 ? ' today' : '') + '">' +
+          '<div style="font-size:9px;color:var(--gray);font-family:Orbitron,monospace;">' + (i === 0 ? 'TODAY' : 'D' + (i + 1)) + ' ' + d.date.slice(5) + '</div>' +
+          '<div style="font-size:20px;margin:4px 0;">' + ic + '</div>' +
+          '<div style="font-size:12px;color:#E0F0FF;font-weight:600;">' + _fmt(d.temp_max, 0) + '°</div>' +
+          '<div style="font-size:10px;color:#6ab0ff;">🌧 ' + _fmt(d.rainfall_mm, 1) + 'mm</div>' +
+          '<div style="font-size:9px;color:var(--neon-amber);font-family:Orbitron,monospace;">ETo ' + _fmt(d.eto_mm, 1) + 'mm</div>' +
+          '</div>';
+      }).join('');
+    }
+
+    /* ── Crop selector ──────────────────────────────────────────────── */
+    function populateCropSelector(crops) {
+      var sel = _el('main-crop-select'); if (!sel) return;
+      var html = '<option value="all">🌐 All Crops Overview</option>';
+      crops.forEach(function (c, i) {
+        var icon = CROP_ICONS[c.crop_name] || '🌱';
+        html += '<option value="' + i + '">' + icon + ' ' + (i + 1) + '. ' + c.crop_name + ' (' + c.stage + ')</option>';
+      });
+      sel.innerHTML = html;
+      if (_activeIdx >= 0 && _activeIdx < crops.length) { sel.value = _activeIdx; }
+      else { sel.value = 'all'; }
+    }
+
+    window.switchCropView = function (val) {
+      if (val === 'all') { _activeIdx = -1; showAllCropsView(); }
+      else { _activeIdx = parseInt(val); showCropPanel(_activeIdx); }
+    };
+
+    window.navCrop = function (dir) {
+      var crops = (_liveData && _liveData.crops) || []; if (!crops.length) return;
+      var newIdx = _activeIdx + dir;
+      if (newIdx < -1) newIdx = crops.length - 1;
+      if (newIdx >= crops.length) newIdx = -1;
+      _activeIdx = newIdx;
+      var sel = _el('main-crop-select');
+      if (sel) sel.value = _activeIdx === -1 ? 'all' : _activeIdx;
+      if (_activeIdx === -1) showAllCropsView(); else showCropPanel(_activeIdx);
+    };
+
+    function showAllCropsView() {
+      _activeIdx = -1;
+      _el('all-crops-panel').style.display = 'block';
+      document.querySelectorAll('.crop-panel').forEach(function (p) { p.style.display = 'none'; });
+      var sel = _el('main-crop-select'); if (sel) sel.value = 'all';
+    }
+
+    function showCropPanel(idx) {
+      _el('all-crops-panel').style.display = 'none';
+      document.querySelectorAll('.crop-panel').forEach(function (p, i) { p.style.display = i === idx ? 'block' : 'none'; });
+      // Re-populate soil dropdown for this crop
+      if (_liveData && _liveData.crops[idx]) {
+        var c = _liveData.crops[idx];
+        var soilSel = _el('soil-' + c.crop_id);
+        if (soilSel && _soilTypes.length > 0) {
+          _populateSoilSel('soil-' + c.crop_id, _soilTypes, null);
+          soilSel.value = c.soil_type || 'Loam';
+        }
+      }
+    }
+
+    /* ── All crops summary ──────────────────────────────────────────── */
+    function renderAllCropsSummary(crops) {
+      var tbody = _el('all-crops-tbody');
+      var dist = _el('all-crops-distribution');
+      if (!crops.length) { if (tbody) tbody.innerHTML = '<tr><td colspan="6" class="text-center text-gray" style="padding:20px;">No crops configured.</td></tr>'; return; }
+
+      var totalArea = crops.reduce(function (s, c) { return s + (c.area_ha || 0); }, 0) || 1;
+
+      if (tbody) {
+        tbody.innerHTML = crops.map(function (c, i) {
+          var ws = c.water_sufficiency || {};
+          var cov = ws.coverage_pct || 0;
+          var ml = c.ml_pest_prediction || {};
+          var pestDisp = ml.status === 'ok' ? '<span class="badge badge-purple">' + ml.pest_display + '</span>' : '<span class="badge">—</span>';
+          return '<tr style="cursor:pointer;" onclick="switchCropView(' + i + ');document.getElementById(\'main-crop-select\').value=' + i + ';">' +
+            '<td><b style="color:' + (CROP_ICONS[c.crop_name] ? '#E0F0FF' : '#E0F0FF') + ';">' + (CROP_ICONS[c.crop_name] || '🌱') + ' ' + c.crop_name + '</b></td>' +
+            '<td>' + _fmt(c.area_ha, 1) + ' ha</td>' +
+            '<td><span class="badge" style="background:' + (STAGE_COLORS[c.stage] || '#444') + '22;color:' + (STAGE_COLORS[c.stage] || '#aaa') + ';border:1px solid ' + (STAGE_COLORS[c.stage] || '#444') + '44;">' + c.stage + '</span></td>' +
+            '<td style="color:' + _color(cov, 'coverage') + ';font-weight:700;">' + _fmt(cov, 1) + '%</td>' +
+            '<td style="font-family:Orbitron,monospace;font-size:10px;color:var(--neon-green);">' + (c.yield_prediction && c.yield_prediction.yield_range ? c.yield_prediction.yield_range : '—') + '</td>' +
+            '<td>' + pestDisp + '</td>' +
+            '</tr>';
+        }).join('');
+      }
+
+      if (dist) {
+        dist.innerHTML = crops.map(function (c) {
+          var pct = (c.area_ha / totalArea) * 100;
+          var cov = (c.water_sufficiency || {}).coverage_pct || 0;
+          var covColor = _color(cov, 'coverage');
+          return '<div style="margin-bottom:14px;">' +
+            '<div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px;">' +
+            '<span style="color:#E0F0FF;font-weight:600;">' + (CROP_ICONS[c.crop_name] || '🌱') + ' ' + c.crop_name + '</span>' +
+            '<span style="font-family:Orbitron,monospace;font-size:10px;color:' + covColor + ';">' + _fmt(c.area_ha, 1) + 'ha · ' + _fmt(cov, 0) + '%</span>' +
+            '</div>' +
+            _progressBar(pct, 'var(--neon-cyan)', 6) +
+            '<div style="display:flex;justify-content:space-between;font-size:9px;color:var(--gray);margin-top:3px;">' +
+            '<span>Area share: ' + Math.round(pct) + '%</span>' +
+            '<span>Stage: ' + c.stage + '</span></div>' +
+            '</div>';
+        }).join('');
+      }
+    }
+
+    /* ── Gauge SVG ──────────────────────────────────────────────────── */
+    function buildGaugeSVG(pct, color, label) {
+      var R = 80, cx = 120, cy = 105, strokeW = 14;
+      function polar(deg, r) { var rad = (deg - 90) * Math.PI / 180; return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)]; }
+      function arc(s, e, r) { var sd = polar(s, r), ed = polar(e, r), lg = Math.abs(e - s) > 180 ? 1 : 0; return 'M ' + sd[0] + ' ' + sd[1] + ' A ' + r + ' ' + r + ' 0 ' + lg + ' 1 ' + ed[0] + ' ' + ed[1]; }
+      var sA = -210, sweep = 240, filledEnd = sA + sweep * (pct / 100);
+      var gid = 'glow' + Math.floor(pct) + Math.floor(Math.random() * 1000);
+      var html = '<svg width="240" height="160" viewBox="0 0 240 170">' +
+        '<defs><filter id="' + gid + '"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' +
+        '<path d="' + arc(sA, sA + sweep, R) + '" fill="none" stroke="rgba(0,0,0,.4)" stroke-width="' + strokeW + '" stroke-linecap="round"/>';
+      if (pct > 0) html += '<path d="' + arc(sA, filledEnd, R) + '" fill="none" stroke="' + color + '" stroke-width="' + strokeW + '" stroke-linecap="round" filter="url(#' + gid + ')"/>';
+      html += '<text x="' + cx + '" y="' + (cy - 8) + '" font-family="Orbitron,monospace" font-size="26" font-weight="700" fill="' + color + '" text-anchor="middle">' + Math.round(pct) + '%</text>' +
+        '<text x="' + cx + '" y="' + (cy + 14) + '" font-size="11" fill="rgba(180,200,230,.7)" text-anchor="middle">' + label + '</text></svg>';
+      return html;
+    }
+
+    /* ── Crop panels ────────────────────────────────────────────────── */
+    function renderCropPanels(crops) {
+      var container = _el('crop-panels-container'); if (!container) return;
+      container.innerHTML = crops.map(function (c, i) {
+        return '<div class="crop-panel" style="display:none;" id="cpanel-' + i + '">' + buildCropPanel(c, i) + '</div>';
+      }).join('');
+    }
+
+    /* ── Build full crop panel ──────────────────────────────────────── */
+    function buildCropPanel(c, idx) {
+      var ws = c.water_sufficiency || {};
+      var yp = c.yield_prediction || {};
+      var cid = c.crop_id;
+      var icon = CROP_ICONS[c.crop_name] || '🌱';
+      var stageColor = STAGE_COLORS[c.stage] || '#64748B';
+      var cov = ws.coverage_pct || 0;
+      var covColor = _color(cov, 'coverage');
+
+      /* ── 1. Settings Card ── */
+      var settingsCard =
+        '<div class="card mb-12">' +
+        '<div class="card-header">' +
+        '<div class="card-title">⚙️ ' + icon + ' ' + c.crop_name + ' — Intelligence Settings</div>' +
+        '<div style="display:flex;gap:8px;align-items:center;">' +
+        '<span class="badge badge-info">ID: ' + cid + '</span>' +
+        '<span class="badge" style="background:' + stageColor + '22;color:' + stageColor + ';border:1px solid ' + stageColor + '44;">' + c.stage + '</span>' +
+        '</div></div>' +
+        '<div class="detail-form-grid">' +
+        '<div class="form-group"><label class="form-label">Soil Type</label>' +
+        '<select class="form-control" id="soil-' + cid + '">' + _soilTypes.map(function (s) { return '<option value="' + s + '"' + (s === c.soil_type ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div>' +
+        '<div class="form-group"><label class="form-label">Planting Date</label>' +
+        '<input class="form-control" id="pdate-' + cid + '" type="date" value="' + (c.planting_date || '') + '"/></div>' +
+        '<div class="form-group"><label class="form-label">Area (ha)</label>' +
+        '<div style="display:flex;gap:6px;align-items:center;">' +
+        '<input class="form-control" id="area-' + cid + '" type="number" step="0.1" min="0.1" value="' + c.area_ha + '" disabled style="flex:1;"/>' +
+        '<label style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--gray);white-space:nowrap;">' +
+        '<input type="checkbox" id="aov-' + cid + '" onchange="toggleAreaLock(' + cid + ')"/> Override</label>' +
+        '</div></div>' +
+        '<div class="form-group"><label class="form-label">Irrigation Method</label>' +
+        '<select class="form-control" id="irrm-' + cid + '">' +
+        ['Drip', 'Sprinkler', 'Furrow', 'Flood'].map(function (m) { return '<option' + (m === c.irrigation_method ? ' selected' : '') + '>' + m + '</option>'; }).join('') +
+        '</select></div>' +
+        '</div>' +
+        '<div style="display:flex;gap:10px;align-items:center;margin-top:12px;">' +
+        '<button class="btn btn-success btn-sm" onclick="saveCropDetail(' + cid + ',\'' + c.crop_name + '\')">💾 Save & Recompute</button>' +
+        '<button class="btn btn-danger btn-sm" onclick="confirmDelete(' + cid + ')">🗑 Delete Crop</button>' +
+        '</div></div>';
+
+      /* ── 2. Water + Nutrients (2-col) ── */
+      var waterCard =
+        '<div class="card" style="background:var(--card-bg);">' +
+        '<div class="card-header"><div class="card-title">💧 Water Balance</div>' +
+        '<span style="font-family:Orbitron,monospace;font-size:11px;color:' + covColor + ';">' + _fmt(cov, 1) + '% Coverage</span></div>' +
+        '<div class="gauge-wrap">' + buildGaugeSVG(cov, covColor, ws.status || '—') + '</div>' +
+        '<div class="grid-3" style="margin-top:10px;">' +
+        _miniStat('ETo Today', 'mm', _fmt(c.eto_today_mm, 2), 'var(--neon-amber)') +
+        _miniStat('ETc', 'mm', _fmt(c.etc_today_mm, 2), 'var(--neon-cyan)') +
+        _miniStat('Kc', '—', _fmt(c.kc_adjusted, 3), 'var(--neon-green)') +
+        '</div>' +
+        '<div style="margin-top:12px;border-top:1px solid var(--border);padding-top:10px;">' +
+        _etBar('Season Need', ws.irrigation_needed_m3 || 0, Math.max(ws.irrigation_needed_m3 || 1, 1), 'var(--neon-red)', 'm³') +
+        _etBar('Available', ws.available_volume_m3 || 0, Math.max(ws.irrigation_needed_m3 || 1, 1), 'var(--neon-green)', 'm³') +
+        _etBar('Weekly Total', ws.weekly_total_m3 || 0, Math.max(ws.weekly_total_m3 || 1, 1), 'var(--neon-cyan)', 'm³') +
+        '</div>' +
+        '<div style="margin-top:10px;font-size:10px;color:var(--gray);">' +
+        '💡 TAW: ' + (ws.taw_mm || '—') + 'mm · RAW: ' + (ws.raw_mm || '—') + 'mm · Eff: ' + Math.round((ws.irrigation_efficiency || 0.7) * 100) + '%' +
+        '</div></div>';
+
+      var nutrientsCard = buildNutrientsCard(c);
+      var waterSection = '<div class="grid-2 mb-12">' + waterCard + nutrientsCard + '</div>';
+
+      /* ── 3. Stage timeline ── */
+      var stageCard =
+        '<div class="card mb-12">' +
+        '<div class="card-header"><div class="card-title">🌱 Lifecycle Timeline</div>' +
+        '<div style="font-size:11px;color:var(--gray);">' + c.age_days + 'd old · Harvest: ' + (c.harvest_date || '—') + '</div></div>' +
+        buildStageTimeline(c.all_stages || [], c.stage, c.stage_progress_pct, c.age_days, c.days_remaining, c.next_stage, c.next_stage_in_days) +
+        '</div>';
+
+      /* ── 4. ML Intelligence ── */
+      var mlCard = buildMLCard(c);
+
+      /* ── 5. Risk Panel ── */
+      var riskCard = buildRiskPanel(c.risks);
+
+      /* ── 6. 7-Day prediction ── */
+      var predCard = buildPredictionTimeline(c.forecast_7d, c.yield_prediction);
+
+      /* ── 7. Irrigation schedule ── */
+      var schedCard = buildScheduleTable(ws.daily_schedule || []);
+
+      /* ── 8. Pest events ── */
+      var pestCard = buildPestCard(c, cid);
+
+      /* ── 9. Trace log ── */
+      var traceCard = buildTraceCard(c.trace, c.self_corrected);
+
+      return settingsCard + waterSection + stageCard + mlCard + riskCard + predCard + schedCard + pestCard + traceCard;
+    }
+
+    /* ── Nutrients Card ─────────────────────────────────────────────── */
+    function buildNutrientsCard(c) {
+      var n = c.ensemble_fertilizer || {};
+      var confPct = Math.round((n.confidence || 0) * 100);
+      var confColor = confPct >= 75 ? 'var(--neon-green)' : confPct >= 50 ? 'var(--neon-amber)' : 'var(--neon-red)';
+      var modelRows = (n.model_outputs || []).map(function (m, i) {
+        var labels = ['NPK Table (w=0.40)', 'Soil Adj (w=0.35)', 'Stress Adj (w=0.25)'];
+        return '<tr>' +
+          '<td style="font-family:Orbitron,monospace;font-size:9px;color:var(--neon-cyan);">' + (labels[i] || 'Model ' + (i + 1)) + '</td>' +
+          '<td style="color:var(--neon-green);font-weight:700;">' + Math.round(m.N || 0) + '</td>' +
+          '<td style="color:var(--neon-amber);font-weight:700;">' + Math.round(m.P || 0) + '</td>' +
+          '<td style="color:var(--neon-cyan);font-weight:700;">' + Math.round(m.K || 0) + '</td>' +
+          '<td style="font-family:Orbitron,monospace;font-size:9px;color:' + confColor + ';">' + Math.round((m.conf || 0) * 100) + '%</td>' +
+          '</tr>';
+      }).join('');
+      return '<div class="card" style="background:var(--card-bg);">' +
+        '<div class="card-header"><div class="card-title">🧪 Ensemble Fertilizer</div>' +
+        '<span style="font-family:Orbitron,monospace;font-size:11px;color:' + confColor + ';">' + confPct + '% conf</span></div>' +
+        '<div style="margin-bottom:10px;">' + _progressBar(confPct, confColor, 8) + '</div>' +
+        '<div class="grid-3" style="margin-bottom:12px;">' +
+        _miniStat('Nitrogen', 'kg/ha', Math.round(n.N_kg_ha || 0), 'var(--neon-green)') +
+        _miniStat('Phosphorus', 'kg/ha', Math.round(n.P_kg_ha || 0), 'var(--neon-amber)') +
+        _miniStat('Potassium', 'kg/ha', Math.round(n.K_kg_ha || 0), 'var(--neon-cyan)') +
+        '</div>' +
+        '<div style="font-size:11px;color:#A8BDD8;margin-bottom:10px;">📋 ' + (n.timing_advice || '') + '</div>' +
+        (modelRows ?
+          '<table class="irr-table" style="margin-bottom:10px;">' +
+          '<thead><tr><th>Model</th><th>N</th><th>P</th><th>K</th><th>Conf</th></tr></thead>' +
+          '<tbody>' + modelRows + '</tbody></table>' : '') +
+        '<details><summary style="font-size:10px;color:var(--neon-cyan);cursor:pointer;font-family:Orbitron,monospace;letter-spacing:1px;">▸ REASONING CHAIN</summary>' +
+        '<div style="margin-top:8px;padding:8px;background:rgba(0,0,0,.4);border-radius:6px;">' +
+        (n.reasoning_trace || []).map(function (line) {
+          var ic = line.startsWith('[SELF-CORRECT]') ? '🔧' : line.startsWith('[WARN]') ? '⚠️' : '▸';
+          var col = line.startsWith('[SELF-CORRECT]') ? 'var(--neon-amber)' : '#A8BDD8';
+          return '<div style="font-size:10px;color:' + col + ';padding:2px 0;">' + ic + ' ' + line + '</div>';
+        }).join('') +
+        '</div></details></div>';
+    }
+
+    /* ── ML Card ─────────────────────────────────────────────────────── */
+    function buildMLCard(c) {
+      var ml = c.ml_pest_prediction || {};
+      var rec = c.ml_recommendation || {};
+      var cost = c.ml_cost_analysis || {};
+
+      var pestSection = '';
+      if (ml.status === 'ok') {
+        var probs = ml.all_probabilities || {};
+        var probBars = Object.entries(probs).map(function (e) {
+          return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;">' +
+            '<div style="width:90px;font-size:10px;color:#A8BDD8;">' + e[0].replace('_', ' ') + '</div>' +
+            '<div style="flex:1;height:6px;background:rgba(0,0,0,.3);border-radius:3px;overflow:hidden;">' +
+            '<div class="pest-prob-bar" style="width:' + e[1] + '%;"></div></div>' +
+            '<div style="width:35px;font-family:Orbitron,monospace;font-size:9px;color:var(--neon-purple);text-align:right;">' + _fmt(e[1], 0) + '%</div>' +
+            '</div>';
+        }).join('');
+        pestSection =
+          '<div style="padding:14px;background:rgba(181,96,255,.06);border:1px solid rgba(181,96,255,.2);border-radius:10px;margin-bottom:12px;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+          '<div><span class="ml-badge">🤖 LightGBM Pest AI</span></div>' +
+          '<div style="font-family:Orbitron,monospace;font-size:11px;color:var(--neon-purple);">' + _fmt(ml.confidence_pct, 0) + '% conf</div>' +
+          '</div>' +
+          '<div style="font-size:16px;font-weight:700;color:#E0F0FF;margin-bottom:4px;">' +
+          '🐛 ' + (ml.pest_display || '—') + '</div>' +
+          '<div style="font-size:10px;color:var(--gray);margin-bottom:10px;">Predicted most likely pest threat based on stage, soil, weather</div>' +
+          '<div>' + probBars + '</div></div>';
+      } else {
+        pestSection = '<div style="padding:10px;background:rgba(181,96,255,.04);border:1px solid rgba(181,96,255,.1);border-radius:8px;margin-bottom:12px;font-size:11px;color:var(--gray);">🤖 Pest AI: ' + (ml.reason || 'Models not loaded — place .pkl files in models/ml/') + '</div>';
+      }
+
+      var recSection = '';
+      if (rec.status === 'ok') {
+        recSection =
+          '<div style="padding:14px;background:rgba(0,255,136,.04);border:1px solid rgba(0,255,136,.15);border-radius:10px;margin-bottom:12px;">' +
+          '<div class="flex-between" style="margin-bottom:8px;">' +
+          '<span class="ml-badge" style="background:rgba(0,255,136,.1);border-color:rgba(0,255,136,.3);color:var(--neon-green);">💊 ML Recommendation</span>' +
+          (rec.is_organic ? '<span class="badge badge-success">🌿 Organic</span>' : '') +
+          '</div>' +
+          '<div style="font-size:16px;font-weight:700;color:var(--neon-green);margin-bottom:4px;">' + (rec.display_name || '—') + '</div>' +
+          '<div class="grid-3" style="margin-top:8px;">' +
+          _miniStat('Mix Ratio', '', rec.mix_ratio || '—', 'var(--neon-cyan)') +
+          _miniStat('Method', '', rec.application_method || '—', 'var(--neon-amber)') +
+          _miniStat('PHI (days)', '', rec.waiting_period_days || '—', 'var(--gray)') +
+          '</div>' +
+          (rec.tn_regulatory_warnings && rec.tn_regulatory_warnings.length ?
+            '<div style="margin-top:8px;padding:6px 10px;background:rgba(255,59,59,.08);border:1px solid rgba(255,59,59,.3);border-radius:6px;font-size:11px;color:var(--neon-red);">' +
+            rec.tn_regulatory_warnings.join(' | ') + '</div>' : '') +
+          '</div>';
+      }
+
+      var costSection = '';
+      if (cost.status === 'ok') {
+        costSection =
+          '<div style="padding:14px;background:rgba(255,184,0,.04);border:1px solid rgba(255,184,0,.15);border-radius:10px;">' +
+          '<span class="ml-badge" style="background:rgba(255,184,0,.1);border-color:rgba(255,184,0,.3);color:var(--neon-amber);margin-bottom:10px;display:inline-flex;">💰 Cost & ROI Analysis</span>' +
+          '<div class="grid-4" style="margin-top:8px;">' +
+          _miniStat('Total Cost', '₹', _fmt(cost.total_cost_inr, 0), 'var(--neon-amber)') +
+          _miniStat('Pred ROI', '', _fmt(cost.predicted_roi, 2), 'var(--neon-green)') +
+          _miniStat('Yield Gain', 't/ha', _fmt(cost.yield_gain_est_t_ha, 3), 'var(--neon-cyan)') +
+          _miniStat('Profitable', '%', _fmt(cost.profitable_probability_pct, 0), 'var(--neon-purple)') +
+          '</div>' +
+          '<div style="margin-top:8px;">' + _progressBar(cost.budget_utilization_pct, 'var(--neon-amber)', 6) + '</div>' +
+          '<div style="font-size:10px;color:var(--gray);margin-top:4px;">Budget utilization: ' + _fmt(cost.budget_utilization_pct, 0) + '% · ' + (cost.within_budget ? '✅ Within budget' : '⚠️ Over budget') + '</div>' +
+          '</div>';
+      }
+
+      return '<div class="card mb-12">' +
+        '<div class="card-header"><div class="card-title">🤖 ML Intelligence Engine</div>' +
+        '<span class="badge badge-purple">LightGBM · 3 Models</span></div>' +
+        pestSection + recSection + costSection +
+        '</div>';
+    }
+
+    /* ── Risk Panel ─────────────────────────────────────────────────── */
+    function buildRiskPanel(risks) {
+      if (!risks) return '';
+      var panels = [
+        { key: 'disease_risk', label: 'Disease Risk', icon: '🦠' },
+        { key: 'drought_risk', label: 'Drought Risk', icon: '☀️' },
+        { key: 'irrigation_failure_risk', label: 'Irrigation Risk', icon: '💧' },
+      ];
+      var overall = risks.overall_alert_level || 'Low';
+      var overallColor = overall === 'Critical' ? 'var(--neon-red)' : overall === 'High' ? '#ff9500' : overall === 'Medium' ? 'var(--neon-amber)' : 'var(--neon-green)';
+
+      var gauges = panels.map(function (p) {
+        var r = risks[p.key] || {};
+        var sc = r.score || 0;
+        var lvl = r.level || 'Low';
+        var color = _color(sc, 'risk');
+        var triggers = (r.triggers || []).map(function (t) { return '<div style="font-size:10px;color:#A8BDD8;padding:2px 0;">▸ ' + t + '</div>'; }).join('');
+        var mitigations = (r.mitigation_actions || []).map(function (m) { return '<div style="font-size:10px;color:var(--neon-green);padding:2px 0;">✓ ' + m + '</div>'; }).join('');
+        return '<div class="risk-gauge-wrap">' +
+          buildMiniGauge(sc, color) +
+          '<div style="font-size:11px;color:var(--gray);margin-top:5px;">' + p.icon + ' ' + p.label + '</div>' +
+          '<div style="font-family:Orbitron,monospace;font-size:11px;color:' + color + ';font-weight:700;">' + lvl + '</div>' +
+          (triggers ? '<div style="margin-top:8px;border-top:1px solid var(--border);padding-top:6px;">' + triggers + '</div>' : '') +
+          (mitigations ? '<div style="margin-top:6px;border-top:1px solid var(--border);padding-top:6px;">' + mitigations + '</div>' : '') +
+          '</div>';
+      }).join('');
+
+      return '<div class="card mb-12">' +
+        '<div class="card-header"><div class="card-title">⚠️ Risk Analysis Engine</div>' +
+        '<span style="font-family:Orbitron,monospace;font-size:11px;color:' + overallColor + ';">OVERALL: ' + overall + '</span></div>' +
+        '<div class="grid-3">' + gauges + '</div></div>';
+    }
+
+    function buildMiniGauge(score, color) {
+      var R = 35, cx = 50, cy = 50, sw = 6;
+      var circ = Math.PI * R;
+      var offset = circ - (score / 100) * circ;
+      return '<svg width="100%" height="70" viewBox="0 0 100 65">' +
+        '<path d="M 15 50 A 35 35 0 0 1 85 50" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="' + sw + '" stroke-linecap="round"/>' +
+        '<path d="M 15 50 A 35 35 0 0 1 85 50" fill="none" stroke="' + color + '" stroke-width="' + sw + '" stroke-linecap="round" stroke-dasharray="' + circ + '" stroke-dashoffset="' + offset + '" style="transition:stroke-dashoffset .5s;"/>' +
+        '<text x="50" y="46" text-anchor="middle" font-family="Orbitron,monospace" font-size="14" font-weight="700" fill="' + color + '">' + Math.round(score) + '</text>' +
+        '</svg>';
+    }
+
+    /* ── Stage timeline ─────────────────────────────────────────────── */
+    function buildStageTimeline(allStages, currentStage, progressPct, ageDays, daysLeft, nextStage, nextDays) {
+      if (!allStages || !allStages.length) allStages = [currentStage];
+      var html = '<div class="stage-timeline">';
+      allStages.forEach(function (s) {
+        var isCur = s === currentStage;
+        var idx = allStages.indexOf(s);
+        var curIdx = allStages.indexOf(currentStage);
+        var isPast = idx < curIdx;
+        var bg = isCur ? (STAGE_COLORS[s] || '#3B82F6') : isPast ? 'rgba(0,245,255,.06)' : 'rgba(0,0,0,.25)';
+        var clr = isCur ? '#fff' : isPast ? 'rgba(0,245,255,.5)' : 'rgba(120,150,180,.4)';
+        html += '<div class="stage-seg' + (isCur ? ' current' : '') + '" style="background:' + bg + ';color:' + clr + ';" title="' + s + '">' +
+          s.substring(0, 4).toUpperCase() +
+          (isCur ? '<div class="stage-arrow" style="border-top-color:' + (STAGE_COLORS[s] || '#3B82F6') + ';"></div>' : '') +
+          '</div>';
+      });
+      html += '</div>' +
+        '<div style="margin-top:8px;">' + _progressBar(progressPct, STAGE_COLORS[currentStage] || 'var(--neon-cyan)', 7) + '</div>' +
+        '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--gray);margin-top:10px;">' +
+        '<span>Stage: <b style="color:' + (STAGE_COLORS[currentStage] || 'var(--neon-cyan)') + ';">' + currentStage + '</b></span>' +
+        '<span>Age: <b style="color:#E0F0FF;">' + ageDays + 'd</b></span>' +
+        '<span>Remaining: <b style="color:#E0F0FF;">' + daysLeft + 'd</b></span>' +
+        '<span>Next: <b style="color:var(--neon-amber);">' + nextStage + (nextDays ? ' (' + nextDays + 'd)' : '') + '</b></span>' +
+        '<span>Progress: <b style="color:var(--neon-cyan);">' + progressPct + '%</b></span>' +
+        '</div>';
+      return html;
+    }
+
+    /* ── 7-Day Prediction Timeline ──────────────────────────────────── */
+    function buildPredictionTimeline(dailyPlan, yp) {
+      if (!dailyPlan || !dailyPlan.length) {
+        return '<div class="card mb-12"><div class="card-title">📅 7-Day Action Plan</div>' +
+          '<div style="text-align:center;padding:20px;color:var(--gray);">Weather data required.</div></div>';
+      }
+      var yieldEst = (yp && yp.yield_range) ? yp.yield_range : '—';
+      var wa = yp ? _fmt((yp.water_adequacy || 0) * 100, 0) + '%' : '—';
+      var na = yp ? _fmt((yp.nutrient_adequacy || 0) * 100, 0) + '%' : '—';
+      var rp = yp ? _fmt((1 - (yp.risk_penalty || 1)) * 100, 0) + '%' : '—';
+
+      var cards = dailyPlan.map(function (day, i) {
+        var w = day.water || {};
+        var hasAction = day.fertilizer || day.pesticide;
+        var risk = (day.risk_alerts || [])[0] || {};
+        var highRisk = risk.level === 'High' || risk.level === 'Critical';
+        var cls = 'timeline-card' + (i === 0 ? ' today' : hasAction ? ' has-action' : highRisk ? ' high-risk' : '');
+        var actions = [];
+        if (w.irrigate) actions.push('💧 ' + _fmt(w.amount_mm, 1) + 'mm / ' + _fmt(w.volume_m3, 1) + 'm³');
+        if (!w.irrigate && w.amount_mm === 0) actions.push('☔ Skip — excess rain');
+        if (day.fertilizer && day.fertilizer.apply) actions.push('🌱 Fertilize: ' + _fmt(day.fertilizer.dose, 0) + ' kg/ha N');
+        if (day.pesticide && day.pesticide.apply) actions.push('🐛 ' + day.pesticide.product_class);
+        if (risk.level && risk.level !== 'Low') actions.push((risk.level === 'Critical' || risk.level === 'High' ? '🔴' : '🟡') + ' Disease: ' + risk.level);
+        if (!actions.length) actions.push('✅ No action');
+        return '<div class="' + cls + '">' +
+          '<div class="tl-date">' + (i === 0 ? 'TODAY' : 'DAY ' + day.day_number) + ' · ' + (day.date || '').slice(5) + '</div>' +
+          actions.map(function (a) { return '<div class="tl-action">' + a + '</div>'; }).join('') +
+          (day.yield_note ? '<div class="tl-note">' + day.yield_note + '</div>' : '') +
+          '</div>';
+      }).join('');
+
+      return '<div class="card mb-12">' +
+        '<div class="card-header"><div class="card-title">📅 7-Day Action Plan</div>' +
+        '<span style="font-family:Orbitron,monospace;font-size:11px;color:var(--neon-green);">Est: ' + yieldEst + '</span></div>' +
+        '<div class="timeline-cards">' + cards + '</div>' +
+        '<div class="grid-3" style="margin-top:12px;">' +
+        _miniStat('Water Adequacy', '', wa, 'var(--neon-cyan)') +
+        _miniStat('Nutrient Score', '', na, 'var(--neon-green)') +
+        _miniStat('Risk Penalty', '', rp, 'var(--neon-red)') +
+        '</div></div>';
+    }
+
+    /* ── Schedule Table ─────────────────────────────────────────────── */
+    function buildScheduleTable(schedule) {
+      if (!schedule || !schedule.length) return '';
+      var rows = schedule.map(function (ev, i) {
+        var anomStyle = ev.anomaly ? 'class="row-anomaly"' : '';
+        return '<tr ' + anomStyle + '>' +
+          '<td style="font-family:Orbitron,monospace;font-size:9px;color:var(--neon-cyan);">' + (i === 0 ? 'TODAY' : ev.date.slice(5)) + '</td>' +
+          '<td>' + _fmt(ev.etc_mm, 2) + '</td>' +
+          '<td>' + _fmt(ev.eto_mm, 2) + '</td>' +
+          '<td>' + _fmt(ev.rain_mm, 1) + '</td>' +
+          '<td style="color:var(--neon-cyan);font-family:Orbitron,monospace;font-size:10px;">' + _fmt(ev.gross_irrig_mm, 2) + '</td>' +
+          '<td style="color:var(--neon-amber);font-family:Orbitron,monospace;font-size:10px;">' + _fmt(ev.volume_m3, 1) + '</td>' +
+          '<td>' + (ev.irrigate ? '<span style="color:var(--neon-green);">✅ Yes</span>' : '<span style="color:var(--gray);">— No</span>') + '</td>' +
+          '<td>' + (ev.anomaly ? '<span style="color:var(--neon-amber);font-size:10px;">⚠️ ' + ev.anomaly + '</span>' : '<span style="color:var(--neon-green);font-size:10px;">✅ OK</span>') + '</td>' +
+          '</tr>';
+      }).join('');
+      return '<div class="card mb-12">' +
+        '<div class="card-title" style="margin-bottom:12px;">🚰 Dynamic Irrigation Schedule (7-Day)</div>' +
+        '<div class="table-wrap">' +
+        '<table class="irr-table">' +
+        '<thead><tr><th>Date</th><th>ETc (mm)</th><th>ETo (mm)</th><th>Rain (mm)</th><th>Gross Irr (mm)</th><th>Vol (m³)</th><th>Irrigate?</th><th>Anomaly</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div></div>';
+    }
+
+    /* ── Pest Card ──────────────────────────────────────────────────── */
+    function buildPestCard(c, cid) {
+      var events = c.pest_events || [];
+      var rows = events.length === 0 ?
+        '<tr><td colspan="5" style="text-align:center;padding:16px;color:var(--gray);">No pest events reported</td></tr>' :
+        events.map(function (e) {
+          var sc = e.severity_class || 'Low';
+          var sClr = sc === 'Critical' ? 'var(--neon-red)' : sc === 'High' ? 'var(--neon-amber)' : sc === 'Medium' ? '#ffb800' : 'var(--neon-green)';
+          return '<tr>' +
+            '<td>' + (e.date ? e.date.slice(0, 10) : '—') + '</td>' +
+            '<td style="font-weight:600;color:#E0F0FF;">' + e.pest_type + '</td>' +
+            '<td>' + _fmt(e.coverage_pct, 0) + '%</td>' +
+            '<td><span style="font-weight:700;color:' + sClr + ';">' + sc + ' (' + e.severity_score + ')</span></td>' +
+            '<td>' + _fmt(e.estimated_damage_pct, 1) + '%</td>' +
+            '</tr>';
+        }).join('');
+      return '<div class="card mb-12">' +
+        '<div class="card-header"><div class="card-title">🐛 Pest & Disease Events</div>' +
+        '<button class="btn btn-outline btn-xs" onclick="openPestModal(' + cid + ',\'' + c.crop_name + '\',\'' + c.stage + '\')">+ Report</button></div>' +
+        '<div class="table-wrap"><table class="irr-table">' +
+        '<thead><tr><th>Date</th><th>Pest Type</th><th>Coverage</th><th>Severity</th><th>Damage Est.</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody></table></div></div>';
+    }
+
+    /* ── Trace Card ─────────────────────────────────────────────────── */
+    function buildTraceCard(trace, selfCorrected) {
+      if (!trace || !trace.length) return '';
+      var lines = (trace || []).map(function (line) {
+        var color = line.includes('[SELF-CORRECT]') ? 'var(--neon-amber)' :
+          line.includes('[DEGRADED]') ? 'var(--neon-red)' :
+            line.includes('[WARN]') ? '#ff9500' :
+              line.includes('COMPLETE') ? 'var(--neon-green)' : 'rgba(168,189,216,.7)';
+        return '<div style="color:' + color + ';">' + line + '</div>';
+      }).join('');
+      return '<div class="card mb-12">' +
+        '<details>' +
+        '<summary style="cursor:pointer;font-family:Orbitron,monospace;font-size:11px;color:var(--neon-cyan);letter-spacing:1px;">' +
+        '🔍 COMPUTATION TRACE' + (selfCorrected ? ' <span style="color:var(--neon-amber);">[SELF-CORRECTED]</span>' : '') +
+        ' ▸ ' + trace.length + ' events</summary>' +
+        '<div class="trace-log" style="margin-top:8px;">' + lines + '</div>' +
+        '</details></div>';
+    }
+
+    /* ── ET bar ─────────────────────────────────────────────────────── */
+    function _etBar(label, value, maxVal, color, unit) {
+      var pct = maxVal > 0 ? Math.min(100, value / maxVal * 100) : 0;
+      return '<div class="et-bar-row">' +
+        '<div class="et-bar-label">' + label + '</div>' +
+        '<div class="et-bar-track"><div class="et-bar-fill" style="width:' + pct + '%;background:' + color + ';box-shadow:0 0 4px ' + color + ';"></div></div>' +
+        '<div class="et-bar-val">' + _fmt(value, 0) + (unit ? ' ' + unit : '') + '</div></div>';
+    }
+
+    /* ── Save / Delete ──────────────────────────────────────────────── */
+    window.saveCropDetail = function (cid, cropName) {
+      var soil = _elVal('soil-' + cid);
+      var pdate = _elVal('pdate-' + cid);
+      var area = _elVal('area-' + cid);
+      var irrm = _elVal('irrm-' + cid);
+      api.post('/api/crop/crop-details', {
+        crop_id: cid, name: cropName, soil_type: soil,
+        planting_date: pdate, area_ha: parseFloat(area) || 1.0, irrigation_method: irrm
+      }).then(function (res) {
+        if (res.success) { forceRefresh(); }
+        else alert('Save error: ' + (res.errors || [res.error || 'Unknown']).join(', '));
+      });
+    };
+
+    window.confirmDelete = function (cid) {
+      if (confirm('Delete this crop? This cannot be undone.')) {
+        fetch('/delete/' + cid, { method: 'DELETE' }).then(function (r) { return r.json(); }).then(function () {
+          _activeIdx = -1; forceRefresh();
+        });
+      }
+    };
+
+    window.toggleAreaLock = function (cid) {
+      var inp = _el('area-' + cid); if (!inp) return;
+      inp.disabled = !inp.disabled;
+      if (!inp.disabled) inp.focus();
+    };
+
+    /* ── Pest Modal ─────────────────────────────────────────────────── */
+    window.openPestModal = function (cid, cropName, stage) {
+      var existing = _el('pest-modal-' + cid); if (existing) existing.remove();
+      var modal = document.createElement('div');
+      modal.className = 'modal-overlay open'; modal.id = 'pest-modal-' + cid;
+      modal.innerHTML = '<div class="modal-box" style="width:min(500px,96vw);">' +
+        '<button class="modal-close" onclick="document.getElementById(\'pest-modal-' + cid + '\').remove()">✕</button>' +
+        '<div class="modal-title">🐛 Report Pest Event — ' + cropName + '</div>' +
+        '<div class="form-group"><label class="form-label">Pest Type</label>' +
+        '<select class="form-control" id="pm-pest-' + cid + '">' +
+        ['Stem Borer', 'Leaf Folder', 'Armyworm', 'Whitefly', 'Thrips', 'Mite', 'Grasshopper',
+          'Bud Borer', 'Leaf Beetle', 'Aphids', 'Bollworm', 'Scale', 'Leafhopper'].map(function (p) { return '<option>' + p + '</option>'; }).join('') +
+        '</select></div>' +
+        '<div class="grid-2">' +
+        '<div class="form-group"><label class="form-label">Coverage (%)</label><input class="form-control" id="pm-cov-' + cid + '" type="number" min="0" max="100" value="10"/></div>' +
+        '<div class="form-group"><label class="form-label">Pest Count</label><input class="form-control" id="pm-cnt-' + cid + '" type="number" min="0" value="0"/></div>' +
+        '</div>' +
+        '<div class="form-group"><label class="form-label">Notes (optional)</label>' +
+        '<textarea class="form-control" id="pm-notes-' + cid + '" rows="3" placeholder="Location, observations…"></textarea></div>' +
+        '<div style="background:rgba(0,245,255,.06);padding:10px;border-radius:6px;margin-bottom:14px;font-size:11px;color:#A8BDD8;">' +
+        '<b style="color:var(--neon-cyan);">Current Stage:</b> ' + stage + ' · Severity calculated automatically based on stage × coverage</div>' +
+        '<button class="btn btn-success" onclick="submitPestReport(' + cid + ')">✓ Submit Report</button>' +
+        '</div>';
+      document.body.appendChild(modal);
+      modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
+    };
+
+    window.submitPestReport = function (cid) {
+      api.post('/api/crop/' + cid + '/pest-event', {
+        pest_type: _elVal('pm-pest-' + cid) || 'Unknown',
+        coverage_pct: parseFloat(_elVal('pm-cov-' + cid)) || 5,
+        pest_count: parseInt(_elVal('pm-cnt-' + cid)) || 0,
+        notes: _elVal('pm-notes-' + cid)
+      }).then(function (res) {
+        if (res.success) {
+          var e = res.pest_event;
+          alert('✅ Event recorded!\nSeverity: ' + e.severity_class + ' (' + e.severity_score + ')\n' + res.recommendation);
+          (_el('pest-modal-' + cid) || { remove: function () { } }).remove();
+          forceRefresh();
+        } else { alert('Error: ' + (res.error || 'Unknown')); }
+      });
+    };
+
+    /* ── KNN Modal ──────────────────────────────────────────────────── */
+    window.openKNN = function () { var m = _el('knn-modal'); if (m) m.classList.add('open'); };
+    window.closeKNN = function () { var m = _el('knn-modal'); if (m) m.classList.remove('open'); };
+    var km = _el('knn-modal');
+    if (km) km.addEventListener('click', function (e) { if (e.target === km) closeKNN(); });
+
+    window.runKNN = function () {
+      api.post('/api/crop/knn-match', {
+        water_req_mm: parseFloat(_elVal('knn-water')) || 500,
+        kc_mid: parseFloat(_elVal('knn-kc')) || 1.0,
+        total_days: parseInt(_elVal('knn-days')) || 120,
+      }).then(function (d) {
+        var matches = d.matches || [];
+        if (!matches.length) { _setHTML('knn-result', '<div class="text-gray">No matches found.</div>'); return; }
+        _setHTML('knn-result',
+          '<table class="knn-table"><thead><tr><th>Crop</th><th>Similarity</th><th>Water (mm)</th><th>Duration (d)</th><th>Profit/ha</th></tr></thead><tbody>' +
+          matches.map(function (m) {
+            return '<tr>' +
+              '<td style="font-weight:600;color:#E0F0FF;">' + (CROP_ICONS[m.name] || '🌱') + ' ' + m.name + '</td>' +
+              '<td><span class="sim-bar" style="width:' + Math.round(m.similarity_pct * .8) + 'px;"></span><span style="font-family:Orbitron,monospace;font-size:10px;">' + _fmt(m.similarity_pct, 1) + '%</span></td>' +
+              '<td style="font-family:Orbitron,monospace;font-size:10px;">' + m.water_req_mm + '</td>' +
+              '<td style="font-family:Orbitron,monospace;font-size:10px;">' + m.duration_days + '</td>' +
+              '<td style="color:var(--neon-green);">₹' + Math.round(m.profit_per_ha / 1000) + 'K</td>' +
+              '</tr>';
+          }).join('') + '</tbody></table>');
+      });
+    };
+
+    /* ── Force refresh ──────────────────────────────────────────────── */
+    window.forceRefresh = function () {
+      if (_timerHandle) clearInterval(_timerHandle);
+      _setText('refresh-countdown', 'Refreshing…');
+      fetchLiveAnalysis(true);
+    };
+
+    /* ── Boot ───────────────────────────────────────────────────────── */
+    Promise.all([fetchRegisteredCrops(), fetchSoilTypes()])
+      .then(function () { fetchLiveAnalysis(false); })
+      .catch(function (err) { console.error('Init error:', err); });
+
+  })();
+</script>
+{% endblock %}

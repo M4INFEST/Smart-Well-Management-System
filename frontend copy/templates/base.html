@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Smart Well System{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/main.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  {% block extra_head %}{% endblock %}
+</head>
+
+<body>
+
+  <!-- ── Header ──────────────────────────────────────────── -->
+  <header class="header">
+    <div class="header-logo">
+      <span>💧</span> Smart Well System
+    </div>
+    <div class="header-actions">
+      {% if session.get('role') == 'admin' %}
+      <div style="margin-right: 15px; display: inline-flex; align-items: center; gap: 8px;">
+        <span style="font-size: 11px; text-transform: uppercase; color: var(--neon-cyan);">Viewing User:</span>
+        <select id="admin-user-select" onchange="switchUser(this.value)" style="background: rgba(0,0,0,0.5); border: 1px solid rgba(0,245,255,0.3); color: #fff; padding: 4px 8px; border-radius: 4px; outline: none; font-family: 'Inter', sans-serif;">
+          <option value="all">🌐 All Farmers</option>
+        </select>
+      </div>
+      {% endif %}
+
+      <span class="header-farm" id="hdr-farm-name">GreenAcres Farm</span>
+      <span class="header-badge" id="hdr-alerts" onclick="location.href='/reports'">3 Alerts</span>
+      <span class="header-badge" style="background: rgba(255,59,59,0.2); color: #ff3b3b; cursor: pointer; border: 1px solid rgba(255,59,59,0.5);" onclick="logout()">Log Out</span>
+    </div>
+  </header>
+
+  <!-- ── Sidebar ─────────────────────────────────────────── -->
+  <nav class="sidebar">
+    <div class="sidebar-section">Overview</div>
+    <a href="/" class="{{ 'active' if request.path == '/' else '' }}"><span class="icon">🏠</span> Dashboard</a>
+    <a href="/onboarding" class="{{ 'active' if request.path == '/onboarding' else '' }}"><span
+        class="icon">🌾</span> Farm Management</a>
+
+    <div class="sidebar-section">Farm Data</div>
+    <a href="/well" class="{{ 'active' if request.path == '/well' else '' }}"><span class="icon">🔵</span> Well
+      Config</a>
+    <a href="/sensors" class="{{ 'active' if request.path == '/sensors' else '' }}"><span class="icon">📡</span> IoT
+      Sensors</a>
+    <a href="/satellite" class="{{ 'active' if request.path == '/satellite' else '' }}"><span class="icon">🛰️</span>
+      Satellite</a>
+
+    <div class="sidebar-section">Analysis</div>
+    <a href="/crop" class="{{ 'active' if request.path == '/crop' else '' }}"><span class="icon">🌱</span> Crop &amp;
+      Planting</a>
+    <a href="/sufficiency" class="{{ 'active' if request.path == '/sufficiency' else '' }}"><span class="icon">⚖️</span>
+      Sufficiency</a>
+
+    
+    <a href="/reports" class="{{ 'active' if request.path == '/reports' else '' }}"><span class="icon">📋</span>
+      Reports</a>
+    {% if session.get('role') == 'admin' %}
+    <a href="/multi-farm" class="{{ 'active' if request.path == '/multi-farm' else '' }}"><span class="icon">🗺️</span>
+      Multi-Farm</a>
+    {% endif %}
+
+    <div class="sidebar-section">System</div>
+    <a href="/settings" class="{{ 'active' if request.path == '/settings' else '' }}"><span class="icon">⚙️</span>
+      Settings</a>
+    {% if session.get('role') == 'admin' %}
+    <a href="/admin" class="{{ 'active' if request.path == '/admin' else '' }}"><span class="icon">🛡️</span> Admin</a>
+    {% endif %}
+  </nav>
+
+  <!-- ── Main Content ────────────────────────────────────── -->
+  <main class="main">
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="/static/js/api.js"></script>
+  <script>
+    /* {% if session.get('role') == 'admin' %} */
+    async function fetchFarmersForAdmin() {
+      try {
+        const res = await fetch('/api/auth/list-farmers');
+        const data = await res.json();
+        if (data.farmers) {
+          const sel = document.getElementById('admin-user-select');
+          let html = '<option value="all">🌐 All Farmers</option>';
+          data.farmers.forEach(f => {
+            html += `<option value="${f.id}">${f.name} (${f.id})</option>`;
+          });
+          sel.innerHTML = html;
+          
+          const st = await fetch('/api/auth/status');
+          const stData = await st.json();
+          if (stData.viewing_user_id) {
+            sel.value = stData.viewing_user_id;
+          }
+        }
+      } catch (err) {
+        console.error("Error loading farmers", err);
+      }
+    }
+    
+    async function switchUser(userId) {
+      await fetch('/api/auth/select-user', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({user_id: userId})
+      });
+      window.location.reload();
+    }
+    fetchFarmersForAdmin();
+    /* {% endif %} */
+
+    async function logout() {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      window.location.href = '/login';
+    }
+
+    (async () => {
+      const d = await apiGet('/api/dashboard/metrics');
+      if (d) {
+        setText('hdr-farm-name', d.farm_name);
+        if (d.farm_id === 'admin') setText('hdr-farm-name', 'Admin Overview');
+
+        const al = await apiGet('/api/reports/alerts');
+        if (al) {
+          const cnt = al.count || (al.alerts ? al.alerts.length : 0);
+          const el = $('hdr-alerts');
+          if (el) { el.textContent = cnt + ' Alert' + (cnt !== 1 ? 's' : ''); }
+        }
+      }
+    })();
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+
+</html>

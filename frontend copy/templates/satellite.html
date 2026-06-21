@@ -1,0 +1,1222 @@
+{% extends "base.html" %}
+{% block title %}Satellite Intelligence Hub — Smart Well System{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  /* ── Root tokens ─────────────────────────────────────────────── */
+  :root {
+    --g-bg: rgba(8, 18, 38, 0.80);
+    --g-bdr: rgba(0, 245, 255, 0.18);
+    --cyan: #00F5FF;
+    --green: #22C55E;
+    --amber: #EAB308;
+    --red: #EF4444;
+    --purple: #A855F7;
+  }
+
+  /* ── Glass card ─────────────────────────────────────────────── */
+  .gc {
+    background: var(--g-bg);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--g-bdr);
+    border-radius: 18px;
+    padding: 22px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, .45);
+    transition: border-color .25s;
+  }
+
+  .gc:hover {
+    border-color: rgba(0, 245, 255, .32);
+  }
+
+  /* ── Field selector pill ─────────────────────────────────────── */
+  .field-pill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(0, 245, 255, .06);
+    padding: 10px 20px;
+    border-radius: 30px;
+    border: 1px solid var(--g-bdr);
+    width: fit-content;
+  }
+
+  #field-select {
+    background: transparent;
+    border: none;
+    color: var(--cyan);
+    font-family: 'Orbitron', monospace;
+    font-weight: 700;
+    font-size: 14px;
+    min-width: 220px;
+    cursor: pointer;
+    outline: none;
+  }
+
+  #field-select option {
+    background: #0a1628;
+    color: #e2e8f0;
+  }
+
+  /* ── Map viewport ────────────────────────────────────────────── */
+  .map-wrap {
+    position: relative;
+    border-radius: 14px;
+    overflow: hidden;
+    height: 400px;
+    background: #050a18;
+    border: 1px solid var(--g-bdr);
+  }
+
+  #field-map {
+    height: 100%;
+    width: 100%;
+  }
+
+  /* Scanning line */
+  .scan-line {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: linear-gradient(to right, transparent, var(--cyan), transparent);
+    z-index: 500;
+    pointer-events: none;
+    animation: scan 4s ease-in-out infinite;
+    box-shadow: 0 0 10px var(--cyan);
+  }
+
+  @keyframes scan {
+    0% {
+      top: 0
+    }
+
+    50% {
+      top: 100%
+    }
+
+    100% {
+      top: 0
+    }
+  }
+
+  /* Coord HUD */
+  .coord-hud {
+    position: absolute;
+    bottom: 16px;
+    left: 16px;
+    z-index: 400;
+    background: rgba(8, 18, 34, .9);
+    border: 1px solid var(--cyan);
+    padding: 8px 14px;
+    border-radius: 10px;
+    pointer-events: none;
+  }
+
+  /* Plot info popup (appears above selected crop rectangle) */
+  .plot-hud {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    z-index: 400;
+    background: rgba(8, 18, 34, .92);
+    border: 1px solid var(--cyan);
+    padding: 10px 16px;
+    border-radius: 12px;
+    min-width: 160px;
+    display: none;
+  }
+
+  /* ── KPI strip ───────────────────────────────────────────────── */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 14px;
+  }
+
+  .kpi-box {
+    background: rgba(255, 255, 255, .04);
+    border: 1px solid rgba(255, 255, 255, .07);
+    border-radius: 14px;
+    padding: 14px 12px;
+    text-align: center;
+  }
+
+  .kpi-val {
+    font-family: 'Orbitron', monospace;
+    font-size: 22px;
+    font-weight: 700;
+  }
+
+  .kpi-lbl {
+    font-size: 10px;
+    color: #94a3b8;
+    letter-spacing: .8px;
+    margin-top: 4px;
+  }
+
+  .kpi-sub {
+    font-size: 10px;
+    color: #64748b;
+    margin-top: 2px;
+  }
+
+  /* ── Gauge bar ───────────────────────────────────────────────── */
+  .gauge-wrap {
+    height: 10px;
+    background: rgba(255, 255, 255, .07);
+    border-radius: 6px;
+    overflow: hidden;
+    margin-top: 10px;
+  }
+
+  .gauge-fill {
+    height: 100%;
+    border-radius: 6px;
+    transition: width 1s ease-out;
+  }
+
+  /* ── Crop tab strip (all plots from farm management) ─────────── */
+  .crop-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+
+  .crop-tab {
+    padding: 7px 16px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid rgba(255, 255, 255, .12);
+    background: rgba(255, 255, 255, .04);
+    color: #94a3b8;
+    transition: all .2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .crop-tab.active,
+  .crop-tab:hover {
+    border-color: var(--cyan);
+    color: var(--cyan);
+    background: rgba(0, 245, 255, .10);
+  }
+
+  .crop-tab .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  /* ── All-plots overview panel ────────────────────────────────── */
+  .plots-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 14px;
+  }
+
+  .plot-card {
+    background: rgba(255, 255, 255, .03);
+    border: 1px solid rgba(255, 255, 255, .08);
+    border-radius: 14px;
+    padding: 14px;
+    cursor: pointer;
+    transition: all .2s;
+  }
+
+  .plot-card:hover,
+  .plot-card.active {
+    border-color: var(--cyan);
+    background: rgba(0, 245, 255, .06);
+  }
+
+  .plot-card .crop-icon {
+    font-size: 28px;
+    margin-bottom: 8px;
+  }
+
+  .plot-card .crop-name {
+    font-weight: 700;
+    font-size: 14px;
+  }
+
+  .plot-card .crop-meta {
+    font-size: 11px;
+    color: #64748b;
+    margin-top: 4px;
+  }
+
+  /* Water status pills */
+  .ws {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  .ws-watered {
+    background: rgba(34, 197, 94, .15);
+    color: #22c55e;
+    border: 1px solid rgba(34, 197, 94, .3);
+  }
+
+  .ws-pending {
+    background: rgba(234, 179, 8, .15);
+    color: #eab308;
+    border: 1px solid rgba(234, 179, 8, .3);
+  }
+
+  .ws-dry {
+    background: rgba(239, 68, 68, .15);
+    color: #ef4444;
+    border: 1px solid rgba(239, 68, 68, .3);
+  }
+
+  /* ── Farmer-friendly insight cards ──────────────────────────── */
+  .insight-row {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .insight-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, .03);
+    border: 1px solid rgba(255, 255, 255, .06);
+  }
+
+  .insight-icon {
+    font-size: 22px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .insight-txt .i-title {
+    font-weight: 700;
+    font-size: 13px;
+  }
+
+  .insight-txt .i-body {
+    font-size: 12px;
+    color: #94a3b8;
+    margin-top: 3px;
+    line-height: 1.5;
+  }
+
+  /* ── Prediction pills ─────────────────────────────────────────── */
+  .pred-strip {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+
+  .pred-pill {
+    text-align: center;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, .04);
+    border: 1px solid rgba(255, 255, 255, .07);
+    flex: 1;
+    min-width: 60px;
+  }
+
+  .pred-day {
+    font-size: 10px;
+    color: #64748b;
+  }
+
+  .pred-val {
+    font-family: 'Orbitron', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    margin-top: 4px;
+  }
+
+  /* ── Status badge ────────────────────────────────────────────── */
+  .badge-sat {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 8px;
+    font-size: 10px;
+    font-weight: 700;
+    font-family: 'Orbitron', monospace;
+    letter-spacing: .5px;
+  }
+
+  .badge-sat.good {
+    background: rgba(34, 197, 94, .2);
+    color: #22c55e;
+  }
+
+  .badge-sat.warn {
+    background: rgba(234, 179, 8, .2);
+    color: #eab308;
+  }
+
+  .badge-sat.bad {
+    background: rgba(239, 68, 68, .2);
+    color: #ef4444;
+  }
+
+  /* ── Spinner ─────────────────────────────────────────────────── */
+  .spin-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+  }
+
+  .spin {
+    width: 28px;
+    height: 28px;
+    border: 3px solid rgba(0, 245, 255, .2);
+    border-top-color: var(--cyan);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg)
+    }
+  }
+
+  /* ── Responsive ──────────────────────────────────────────────── */
+  @media(max-width:900px) {
+    .sat-main-grid {
+      grid-template-columns: 1fr !important;
+    }
+
+    .kpi-strip {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Page header ──────────────────────────────────────────── -->
+<div class="flex-between mb-24" style="flex-wrap:wrap;gap:16px;">
+  <div>
+    <h1 class="page-title" style="margin:0">🛰️ Satellite Intelligence Hub</h1>
+    <p class="text-gray mt-4">All crop plots from your Farm Management, analysed by Sentinel-2 & GEE</p>
+  </div>
+  <div class="field-pill">
+    <span style="font-size:18px">📍</span>
+    <select id="field-select">
+      <option value="">Loading crops…</option>
+    </select>
+    <span id="field-sync" style="font-size:10px;color:var(--cyan);font-family:'Orbitron',monospace;display:none;">⚡
+      LIVE</span>
+  </div>
+</div>
+
+<!-- ── All-plots overview strip ─────────────────────────────── -->
+<div class="gc mb-20">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+    <div class="fw-700" style="color:var(--cyan);font-family:'Orbitron',monospace;font-size:12px;letter-spacing:1px;">
+      🌾 YOUR CROP PLOTS
+    </div>
+    <span id="total-area-label" class="fs-12 text-gray"></span>
+  </div>
+  <div id="plots-overview" class="plots-grid">
+    <div class="spin-wrap">
+      <div class="spin"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Main 2-col grid ──────────────────────────────────────── -->
+<div class="sat-main-grid" style="display:grid;grid-template-columns:1.45fr 1fr;gap:20px;align-items:start;">
+
+  <!-- LEFT: Map + KPIs -->
+  <div>
+    <!-- Map -->
+    <div class="gc mb-20" style="padding:0;overflow:hidden;">
+      <div class="map-wrap">
+        <div id="field-map"></div>
+        <div class="scan-line"></div>
+
+        <!-- Plot info HUD (shown when a rectangle is clicked) -->
+        <div class="plot-hud" id="plot-hud">
+          <div class="fs-10" style="color:var(--cyan);font-family:'Orbitron',monospace;letter-spacing:1px;">
+            SELECTED PLOT
+          </div>
+          <div id="hud-name" class="fw-700 fs-14 mt-4">—</div>
+          <div id="hud-area" class="fs-12 text-gray mt-2">—</div>
+          <div id="hud-stage" class="fs-12 text-gray mt-1">—</div>
+          <div id="hud-water" class="mt-6">—</div>
+        </div>
+
+        <div class="coord-hud">
+          <div class="fs-9 text-gray" style="font-family:'Orbitron',monospace;letter-spacing:1px;">COORDINATE SYNC</div>
+          <div id="active-coords" class="fs-12 fw-700" style="color:var(--cyan);">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- KPI Strip -->
+    <div class="gc mb-20">
+      <div class="fs-11 text-gray mb-14" style="font-family:'Orbitron',monospace;letter-spacing:1px;">
+        📡 MULTI-SPECTRAL INDICES — <span id="kpi-field-name">—</span>
+      </div>
+      <div class="kpi-strip" id="kpi-strip">
+        <div class="spin-wrap" style="grid-column:1/-1">
+          <div class="spin"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NDVI Time Series -->
+    <div class="gc">
+      <div class="fw-700 mb-4" style="font-size:13px;">📈 NDVI History (24 months)</div>
+      <div class="fs-12 text-gray mb-12" id="ndvi-meta">Select a crop to load history</div>
+      <canvas id="ndvi-chart" height="120"></canvas>
+    </div>
+  </div>
+
+  <!-- RIGHT: Diagnostics -->
+  <div>
+    <!-- Diagnostic summary -->
+    <div class="gc mb-20">
+      <div class="fw-700 mb-16"
+        style="color:var(--cyan);font-family:'Orbitron',monospace;font-size:12px;letter-spacing:1px;">
+        📊 DIAGNOSTIC SUMMARY
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:14px;" id="diag-rows">
+        <div class="flex-between"><span class="fs-12 text-gray">Crop Type</span><span id="d-crop"
+            class="fw-700">—</span></div>
+        <div class="flex-between"><span class="fs-12 text-gray">Field Area</span><span id="d-area"
+            class="fw-700">—</span></div>
+        <div class="flex-between"><span class="fs-12 text-gray">Growth Stage</span><span id="d-stage"
+            class="fw-700">—</span></div>
+        <div class="flex-between"><span class="fs-12 text-gray">Water Status</span><span id="d-water">—</span></div>
+        <div class="flex-between"><span class="fs-12 text-gray">Coordinates</span><span id="d-coords"
+            class="fs-10 fw-700" style="color:var(--cyan)">—</span></div>
+        <div class="flex-between"><span class="fs-12 text-gray">Last Overpass</span><span id="d-date"
+            class="fs-11 text-gray">—</span></div>
+      </div>
+
+      <hr style="border-color:rgba(0,245,255,.1);margin:16px 0;">
+
+      <!-- Soil moisture gauge -->
+      <div class="fs-11 text-gray mb-6" style="font-family:'Orbitron',monospace;letter-spacing:.5px;">💧 SOIL MOISTURE
+      </div>
+      <div class="flex-between mb-6">
+        <span id="moist-val" class="fw-700 fs-18" style="color:var(--cyan)">—</span>
+        <span id="moist-status" class="badge-sat warn">—</span>
+      </div>
+      <div class="gauge-wrap">
+        <div id="moist-gauge" class="gauge-fill" style="width:0%;background:linear-gradient(90deg,#3b82f6,#00f5ff);">
+        </div>
+      </div>
+
+      <hr style="border-color:rgba(0,245,255,.1);margin:16px 0;">
+
+      <!-- Stress indicator -->
+      <div class="fs-11 text-gray mb-6" style="font-family:'Orbitron',monospace;letter-spacing:.5px;">🌡️ CROP STRESS
+      </div>
+      <div class="flex-between mb-6">
+        <span id="stress-val" class="fw-700 fs-18">—</span>
+        <span id="stress-badge" class="badge-sat good">LOW</span>
+      </div>
+      <div class="gauge-wrap">
+        <div id="stress-gauge" class="gauge-fill" style="width:0%;background:linear-gradient(90deg,#22c55e,#ef4444);">
+        </div>
+      </div>
+
+      <button class="btn btn-primary w-100 mt-20" style="font-size:11px;letter-spacing:1px;" onclick="SAT.rescan()">
+        ⚡ RUN GEE ANALYSIS
+      </button>
+    </div>
+
+    <!-- Farmer-friendly insights -->
+    <div class="gc mb-20">
+      <div class="fw-700 mb-14"
+        style="color:var(--amber);font-family:'Orbitron',monospace;font-size:12px;letter-spacing:1px;">
+        🌾 FARMER INSIGHTS
+      </div>
+      <div class="insight-row" id="insights-panel">
+        <div class="spin-wrap">
+          <div class="spin"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 7-day outlook -->
+    <div class="gc">
+      <div class="fw-700 mb-4"
+        style="color:var(--amber);font-family:'Orbitron',monospace;font-size:12px;letter-spacing:1px;">
+        🔮 7-DAY MOISTURE OUTLOOK
+      </div>
+      <div class="fs-11 text-gray mb-12">Predicted volumetric soil moisture (%)</div>
+      <canvas id="pred-chart" height="140"></canvas>
+      <div class="pred-strip" id="pred-strip"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Full-width NDVI band analysis ────────────────────────── -->
+<div class="gc mt-20">
+  <div class="fw-700 mb-16" style="font-size:13px;">🌈 MULTI-SPECTRAL BAND ANALYSIS — All Indices</div>
+  <canvas id="band-chart" height="70"></canvas>
+  <div id="band-meta" class="fs-12 text-gray mt-10"></div>
+</div>
+
+<!-- ── Irrigation & Zones ────────────────────────────────────── -->
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px;" class="sat-main-grid">
+  <div class="gc">
+    <div class="fw-700 mb-14" style="font-size:13px;">💦 IRRIGATION DETECTION (SLI)</div>
+    <div id="irr-panel">
+      <div class="spin-wrap">
+        <div class="spin"></div>
+      </div>
+    </div>
+  </div>
+  <div class="gc">
+    <div class="fw-700 mb-14" style="font-size:13px;">🗺️ MANAGEMENT ZONES</div>
+    <div id="zones-panel">
+      <div class="spin-wrap">
+        <div class="spin"></div>
+      </div>
+    </div>
+    <canvas id="zones-chart" height="100" style="margin-top:14px;"></canvas>
+  </div>
+</div>
+
+<!-- ── Methodology note ───────────────────────────────────────── -->
+<div class="gc mt-20">
+  <div class="fw-700 mb-8">ℹ️ Data & Methodology</div>
+  <div class="fs-13 text-gray" style="line-height:1.9;">
+    <b>Imagery:</b> Sentinel-2 SR Harmonized (10 m), cloud-masked via QA60 + SCL. &nbsp;
+    <b>Soil Moisture:</b> CART model fusing Sentinel-1 SAR (VV/VH) + Sentinel-2 (NDVI, MSI) — 81 % accuracy. &nbsp;
+    <b>Irrigation:</b> Slope-Length Index combining MODIS MOD16A2 ET + CHIRPS precipitation — 97.3 % accuracy. &nbsp;
+    <b>Management Zones:</b> Weka K-means on NDVI + EVI + MSI + NDRE. &nbsp;
+    <b>Crops loaded from:</b> Farm Management page — add or remove crops there and this page updates instantly.
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  /* ═══════════════════════════════════════════════════════════════════
+     SAT — Satellite Intelligence Hub
+     Reads crops dynamically from /api/satellite/fields
+     (which reads FARM_STATE['crops'] set by Farm Management page)
+  ═══════════════════════════════════════════════════════════════════ */
+  const SAT = (function () {
+    'use strict';
+
+    // ── Crop emoji/image map (for farmer-friendly UI) ──────────────
+    const CROP_EMOJI = {
+      Rice: '🌾', Wheat: '🌿', Sugarcane: '🎋', Cotton: '🤍',
+      Maize: '🌽', Vegetables: '🥦', Groundnut: '🥜', Sunflower: '🌻',
+      Sorghum: '🌾', Tomato: '🍅', Onion: '🧅', Chilli: '🌶️',
+      Banana: '🍌', Turmeric: '🌱', Okra: '🫑', Cowpea: '🫘', Other: '🌱'
+    };
+
+    const WATER_LABEL = { watered: '💧 Watered', pending: '⏳ Due for Water', dry: '🌵 Needs Water' };
+    const WATER_CLS = { watered: 'ws-watered', pending: 'ws-pending', dry: 'ws-dry' };
+
+    // ── State ───────────────────────────────────────────────────────
+    let _fields = {};      // keyed by field id string
+    let _activeKey = '';
+    let _map = null;
+    let _plotLayers = {};      // Leaflet rectangle per field key
+    let _ndviChart = null;
+    let _predChart = null;
+    let _zonesChart = null;
+    let _bandChart = null;
+
+    // ── Helpers ─────────────────────────────────────────────────────
+    const $ = id => document.getElementById(id);
+    const sh = (id, html) => { const e = $(id); if (e) e.innerHTML = html; };
+    const st = (id, txt) => { const e = $(id); if (e) e.textContent = txt; };
+    const safe = v => (v !== null && v !== undefined) ? Number(v) : null;
+    const fmt = (v, d = 3) => safe(v) !== null ? safe(v).toFixed(d) : 'N/A';
+
+    function spin() { return '<div class="spin-wrap"><div class="spin"></div></div>'; }
+
+    function wsBadge(w) {
+      return `<span class="ws ${WATER_CLS[w] || 'ws-pending'}">${WATER_LABEL[w] || w}</span>`;
+    }
+
+    function satBadge(label, cls) {
+      return `<span class="badge-sat ${cls}">${label}</span>`;
+    }
+
+    // ── Map init ────────────────────────────────────────────────────
+    function initMap(lat, lon) {
+      if (_map) return;
+      _map = L.map('field-map', { zoomControl: false, attributionControl: false })
+        .setView([lat, lon], 15);
+      L.tileLayer(
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        { maxZoom: 19 }
+      ).addTo(_map);
+      L.control.zoom({ position: 'bottomright' }).addTo(_map);
+    }
+
+    // ── Draw ALL crop plot rectangles on map ─────────────────────────
+    function drawAllPlots() {
+      // Clear old layers
+      Object.values(_plotLayers).forEach(l => _map && _map.removeLayer(l));
+      _plotLayers = {};
+
+      const allBounds = [];
+
+      Object.entries(_fields).forEach(([key, f]) => {
+        if (!_map) return;
+        const area = f.area_ha;
+        const half = Math.sqrt(area * 1e4) / 2 / 111320;
+        const bounds = [
+          [f.lat - half, f.lon - half],
+          [f.lat + half, f.lon + half]
+        ];
+        allBounds.push(bounds);
+
+        const isActive = key === _activeKey;
+        const rect = L.rectangle(bounds, {
+          color: f.color || '#00F5FF',
+          weight: isActive ? 3 : 1.5,
+          fillColor: f.color || '#00F5FF',
+          fillOpacity: isActive ? 0.30 : 0.12,
+          dashArray: isActive ? null : '5 4',
+        });
+
+        // Popup with crop details
+        rect.bindPopup(`
+        <div style="font-family:'Orbitron',monospace;min-width:140px;">
+          <div style="font-size:13px;font-weight:700;color:#00F5FF;">${CROP_EMOJI[f.crop] || '🌱'} ${f.name}</div>
+          <div style="font-size:11px;margin-top:6px;">Area: <b>${f.area_ha.toFixed(1)} ha</b></div>
+          <div style="font-size:11px;">Stage: <b>${f.stage}</b></div>
+          <div style="font-size:11px;">Water: <b>${WATER_LABEL[f.water] || f.water}</b></div>
+          <div style="font-size:10px;color:#64748b;margin-top:4px;">${f.lat.toFixed(5)}°N, ${f.lon.toFixed(5)}°E</div>
+        </div>
+      `, { className: 'sat-popup' });
+
+        rect.on('click', () => {
+          _activeKey = key;
+          $('field-select').value = key;
+          highlightActive();
+          updateHUD(f);
+          loadMetrics();
+        });
+
+        rect.addTo(_map);
+        _plotLayers[key] = rect;
+
+        // Add crop label (DivIcon)
+        const icon = L.divIcon({
+          className: '',
+          html: `<div style="background:rgba(8,18,34,.85);border:1px solid ${f.color || '#00F5FF'};
+                    border-radius:8px;padding:3px 8px;font-size:11px;font-weight:700;
+                    color:${f.color || '#00F5FF'};white-space:nowrap;pointer-events:none;">
+                 ${CROP_EMOJI[f.crop] || '🌱'} ${f.name} · ${f.area_ha.toFixed(1)} ha
+               </div>`,
+          iconAnchor: [0, 0]
+        });
+        L.marker([f.lat, f.lon], { icon, interactive: false }).addTo(_map);
+      });
+
+      // Fit map to all plots
+      if (allBounds.length > 0 && _map) {
+        const leafletBounds = allBounds.map(b => L.latLngBounds(b));
+        const combined = leafletBounds.reduce((acc, b) => acc.extend(b));
+        _map.fitBounds(combined, { padding: [40, 40] });
+      }
+    }
+
+    function highlightActive() {
+      Object.entries(_plotLayers).forEach(([key, layer]) => {
+        const isA = key === _activeKey;
+        layer.setStyle({
+          weight: isA ? 3 : 1.5,
+          fillOpacity: isA ? 0.30 : 0.12,
+          dashArray: isA ? null : '5 4',
+        });
+      });
+    }
+
+    function updateHUD(f) {
+      const hud = $('plot-hud');
+      if (!hud) return;
+      hud.style.display = 'block';
+      st('hud-name', `${CROP_EMOJI[f.crop] || '🌱'} ${f.name}`);
+      st('hud-area', `${f.area_ha.toFixed(1)} ha`);
+      st('hud-stage', `Stage: ${f.stage}`);
+      sh('hud-water', wsBadge(f.water));
+      st('active-coords', `${f.lat.toFixed(5)}° N, ${f.lon.toFixed(5)}° E`);
+    }
+
+    // ── All-plots overview cards ─────────────────────────────────────
+    function renderPlotsOverview() {
+      const keys = Object.keys(_fields);
+      if (!keys.length) {
+        sh('plots-overview', '<div class="text-gray fs-13">No crops found. Add crops in Farm Management first.</div>');
+        return;
+      }
+
+      // Total area label
+      const totalArea = keys.reduce((s, k) => s + _fields[k].area_ha, 0);
+      st('total-area-label', `${keys.length} plots · ${totalArea.toFixed(1)} ha total`);
+
+      sh('plots-overview', keys.map(key => {
+        const f = _fields[key];
+        return `<div class="plot-card ${key === _activeKey ? 'active' : ''}" onclick="SAT.selectField('${key}')">
+        <div class="crop-icon">${CROP_EMOJI[f.crop] || '🌱'}</div>
+        <div class="crop-name" style="color:${f.color || '#e2e8f0'}">${f.name}</div>
+        <div class="crop-meta">${f.area_ha.toFixed(1)} ha · ${f.stage}</div>
+        <div class="crop-meta mt-4">${wsBadge(f.water)}</div>
+      </div>`;
+      }).join(''));
+    }
+
+    // ── Dropdown ────────────────────────────────────────────────────
+    function renderDropdown() {
+      const sel = $('field-select');
+      sel.innerHTML = Object.keys(_fields).map(k =>
+        `<option value="${k}">${CROP_EMOJI[_fields[k].crop] || ''} ${_fields[k].name} (${_fields[k].area_ha.toFixed(1)} ha)</option>`
+      ).join('');
+      sel.value = _activeKey;
+    }
+
+    // ── Diagnostic summary panel ─────────────────────────────────────
+    function renderDiag(f) {
+      st('d-crop', f.name);
+      st('d-area', `${f.area_ha.toFixed(1)} ha`);
+      st('d-stage', f.stage);
+      sh('d-water', wsBadge(f.water));
+      st('d-coords', `${f.lat.toFixed(5)}, ${f.lon.toFixed(5)}`);
+      st('kpi-field-name', f.name);
+    }
+
+    // ── KPI strip ────────────────────────────────────────────────────
+    function renderKPIs(idx) {
+      if (!idx || idx.error) {
+        sh('kpi-strip', '<div class="text-gray fs-12">Spectral data unavailable</div>');
+        return;
+      }
+      const items = [
+        { label: 'NDVI', value: fmt(idx.ndvi), sub: 'Greenness', colour: '#22c55e' },
+        { label: 'NDWI', value: fmt(idx.ndwi), sub: 'Water', colour: '#3b82f6' },
+        { label: 'NDRE', value: fmt(idx.ndre), sub: 'Red-Edge Chl', colour: '#a855f7' },
+        { label: 'EVI', value: fmt(idx.evi), sub: 'Canopy Density', colour: '#06b6d4' },
+        { label: 'MSI', value: fmt(idx.msi), sub: 'Moisture Stress', colour: '#eab308' },
+      ];
+      sh('kpi-strip', items.map(it => `
+      <div class="kpi-box">
+        <div class="kpi-val" style="color:${it.colour}">${it.value}</div>
+        <div class="kpi-lbl">${it.label}</div>
+        <div class="kpi-sub">${it.sub}</div>
+      </div>`).join(''));
+
+      // Date
+      if (idx.last_overpass) st('d-date', idx.last_overpass);
+
+      // Band chart
+      renderBandChart(idx);
+    }
+
+    // ── Band radar chart ─────────────────────────────────────────────
+    function renderBandChart(idx) {
+      const ctx = $('band-chart');
+      if (!ctx) return;
+      if (_bandChart) _bandChart.destroy();
+      const keys = ['ndvi', 'ndwi', 'ndre', 'savi', 'evi', 'msi'];
+      const vals = keys.map(k => {
+        const v = safe(idx[k]);
+        return v !== null ? Math.max(0, Math.min(1, (v + 1) / 2)) : 0;
+      });
+      _bandChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['NDVI', 'NDWI', 'NDRE', 'SAVI', 'EVI', 'MSI'],
+          datasets: [{
+            data: vals,
+            backgroundColor: ['#22c55e44', '#3b82f644', '#a855f744', '#f9731644', '#06b6d444', '#eab30844'],
+            borderColor: ['#22c55e', '#3b82f6', '#a855f7', '#f97316', '#06b6d4', '#eab308'],
+            borderWidth: 2, borderRadius: 6,
+          }]
+        },
+        options: {
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { min: 0, max: 1, grid: { color: 'rgba(255,255,255,.06)' }, ticks: { color: '#64748b', font: { size: 10 } } },
+            x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 11 } } }
+          }
+        }
+      });
+      sh('band-meta', `Resolution: ${idx.resolution_m || 10} m · Overpass: ${idx.last_overpass || 'N/A'} · NDVI IQR: ${fmt(idx.ndvi_p25)} – ${fmt(idx.ndvi_p75)}`);
+    }
+
+    // ── NDVI time-series chart ────────────────────────────────────────
+    function renderNDVIChart(hist) {
+      const ctx = $('ndvi-chart');
+      if (!ctx) return;
+      if (_ndviChart) _ndviChart.destroy();
+      if (!hist || !hist.history || !hist.history.length) {
+        sh('ndvi-meta', '<span class="text-gray">No NDVI history available for this plot.</span>');
+        return;
+      }
+      const h = hist.history;
+      st('ndvi-meta', `${h.length} monthly composites · latest: ${h[h.length - 1].date} · NDVI: ${fmt(h[h.length - 1].ndvi_mean)}`);
+      _ndviChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: h.map(x => x.date.slice(0, 7)),
+          datasets: [
+            {
+              label: 'NDVI Median', data: h.map(x => x.ndvi_mean),
+              borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,.08)',
+              fill: true, tension: .4, borderWidth: 2, pointRadius: 0
+            },
+            {
+              label: 'P25', data: h.map(x => x.ndvi_p25),
+              borderColor: 'rgba(34,197,94,.3)', borderDash: [4, 3],
+              fill: false, tension: .4, borderWidth: 1, pointRadius: 0
+            },
+            {
+              label: 'P75', data: h.map(x => x.ndvi_p75),
+              borderColor: 'rgba(34,197,94,.5)', borderDash: [4, 3],
+              fill: false, tension: .4, borderWidth: 1, pointRadius: 0
+            },
+          ]
+        },
+        options: {
+          plugins: { legend: { display: true, labels: { color: '#94a3b8', font: { size: 10 } } } },
+          scales: {
+            y: { min: 0, max: 1, grid: { color: 'rgba(255,255,255,.06)' }, ticks: { color: '#64748b', font: { size: 10 } } },
+            x: { grid: { display: false }, ticks: { color: '#64748b', font: { size: 9 }, maxTicksLimit: 12 } }
+          }
+        }
+      });
+    }
+
+    // ── Soil moisture ────────────────────────────────────────────────
+    function renderSoil(soil) {
+      if (!soil || soil.error) {
+        st('moist-val', 'N/A'); st('moist-status', '—');
+        $('moist-gauge').style.width = '0%'; return;
+      }
+      const pct = Math.min(100, (soil.volumetric_moisture / 0.50) * 100);
+      st('moist-val', `${(soil.volumetric_moisture * 100).toFixed(1)}%`);
+      $('moist-gauge').style.width = pct + '%';
+      const cls = soil.status === 'Field Capacity' ? 'good' : soil.status === 'Adequate' ? 'good' : soil.status === 'Moderate Stress' ? 'warn' : 'bad';
+      sh('moist-status', satBadge(soil.status.toUpperCase(), cls));
+
+      // Prediction strip (simple linear decay from current moisture)
+      renderPrediction(soil.volumetric_moisture);
+    }
+
+    // ── Stress indicator ─────────────────────────────────────────────
+    function renderStress(stress) {
+      if (!stress || stress.error) {
+        st('stress-val', 'N/A'); $('stress-gauge').style.width = '0%'; return;
+      }
+      st('stress-val', `${stress.stressed_area_pct}%`);
+      $('stress-gauge').style.width = stress.stressed_area_pct + '%';
+      const cls = stress.stress_level === 'Low' ? 'good' : stress.stress_level === 'Moderate' ? 'warn' : 'bad';
+      sh('stress-badge', satBadge(stress.stress_level.toUpperCase(), cls));
+    }
+
+    // ── Farmer insights panel ─────────────────────────────────────────
+    function renderInsights(f, soil, stress, irr) {
+      const items = [];
+
+      // Irrigation advice
+      const moist = soil && !soil.error ? soil.volumetric_moisture : null;
+      if (moist !== null) {
+        if (moist < 0.12) {
+          items.push({
+            icon: '🚨', title: 'Immediate Irrigation Needed',
+            body: `Soil moisture critically low (${(moist * 100).toFixed(0)}%). Start your pump now — crops may wilt within 24 h.`
+          });
+        } else if (moist < 0.20) {
+          items.push({
+            icon: '💧', title: 'Irrigation Recommended',
+            body: `Moisture at ${(moist * 100).toFixed(0)}% — below adequate threshold. Plan irrigation in the next 1–2 days.`
+          });
+        } else {
+          items.push({
+            icon: '✅', title: 'Moisture Adequate',
+            body: `Soil moisture ${(moist * 100).toFixed(0)}% — within healthy range. No immediate irrigation needed.`
+          });
+        }
+      }
+
+      // Stress advice
+      const stLv = stress && !stress.error ? stress.stress_level : null;
+      if (stLv) {
+        if (stLv === 'High') {
+          items.push({
+            icon: '⚠️', title: 'High Crop Stress Detected',
+            body: `NDVI dropped ${Math.abs(stress.z_score).toFixed(1)}σ below baseline. Check for pest pressure, waterlogging, or nutrient deficiency.`
+          });
+        } else if (stLv === 'Moderate') {
+          items.push({
+            icon: '🔍', title: 'Monitor Crop Condition',
+            body: `Mild NDVI decline observed (Z-score ${stress.z_score.toFixed(1)}). Walk the field and inspect for early pest or disease signs.`
+          });
+        } else {
+          items.push({
+            icon: '🌱', title: 'Crop Health Normal',
+            body: `NDVI tracking within normal seasonal range. No unusual stress patterns detected.`
+          });
+        }
+      }
+
+      // Irrigation detection
+      if (irr && !irr.error) {
+        items.push({
+          icon: '🛰️', title: `${irr.irrigated_pct}% of Field Actively Irrigated`,
+          body: `SLI method detected ${irr.irrigated_area_ha} ha out of ${irr.total_field_ha} ha irrigated in last ${irr.detection_window_days} days (Accuracy: ${irr.accuracy}).`
+        });
+      }
+
+      // Water status from farm management
+      items.push({
+        icon: f.water === 'watered' ? '💧' : f.water === 'dry' ? '🌵' : '⏳',
+        title: `Farm Management: ${WATER_LABEL[f.water] || f.water}`,
+        body: `This plot was marked as "${WATER_LABEL[f.water] || f.water}" in your Farm Management page. Update it there to keep satellite recommendations aligned.`
+      });
+
+      sh('insights-panel', items.map(it => `
+      <div class="insight-item">
+        <div class="insight-icon">${it.icon}</div>
+        <div class="insight-txt">
+          <div class="i-title">${it.title}</div>
+          <div class="i-body">${it.body}</div>
+        </div>
+      </div>`).join(''));
+    }
+
+    // ── 7-day prediction ─────────────────────────────────────────────
+    function renderPrediction(baseMoisture) {
+      const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      const today = new Date().getDay(); // 0=Sun
+      const labels = [];
+      for (let i = 0; i < 7; i++) labels.push(days[(today + i) % 7]);
+
+      // Simple exponential decay (5% loss per day without rain)
+      const vals = labels.map((_, i) => Math.max(5, Math.round((baseMoisture - i * 0.015) * 100)));
+
+      const ctx = $('pred-chart');
+      if (!ctx) return;
+      if (_predChart) _predChart.destroy();
+      _predChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            data: vals, borderColor: '#00F5FF',
+            backgroundColor: 'rgba(0,245,255,.08)', fill: true,
+            tension: .4, borderWidth: 2, pointRadius: 3,
+            pointBackgroundColor: '#00F5FF'
+          }]
+        },
+        options: {
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { min: 0, max: 60, grid: { color: 'rgba(255,255,255,.05)' }, ticks: { color: '#64748b', font: { size: 9 } } },
+            x: { grid: { display: false }, ticks: { color: '#64748b', font: { size: 10 } } }
+          }
+        }
+      });
+
+      sh('pred-strip', vals.map((v, i) => {
+        const cls = v < 15 ? 'bad' : v < 25 ? 'warn' : 'good';
+        return `<div class="pred-pill">
+        <div class="pred-day">${labels[i]}</div>
+        <div class="pred-val" style="color:${v < 15 ? '#ef4444' : v < 25 ? '#eab308' : '#22c55e'}">${v}%</div>
+      </div>`;
+      }).join(''));
+    }
+
+    // ── Irrigation panel ─────────────────────────────────────────────
+    function renderIrrigation(irr) {
+      if (!irr || irr.error) {
+        sh('irr-panel', '<div class="text-gray fs-12">Irrigation data unavailable</div>'); return;
+      }
+      const pct = irr.irrigated_pct || 0;
+      sh('irr-panel', `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+        <div>
+          <div class="fs-11 text-gray mb-4">Irrigated Area</div>
+          <div class="fw-700 fs-20" style="color:var(--cyan)">${irr.irrigated_area_ha} ha</div>
+        </div>
+        <div>
+          <div class="fs-11 text-gray mb-4">Coverage</div>
+          <div class="fw-700 fs-20" style="color:var(--green)">${pct}%</div>
+        </div>
+        <div>
+          <div class="fs-11 text-gray mb-4">Method</div>
+          <div class="fs-12 fw-600">${irr.method}</div>
+        </div>
+        <div>
+          <div class="fs-11 text-gray mb-4">Accuracy</div>
+          <div class="fw-700" style="color:var(--green)">${irr.accuracy}</div>
+        </div>
+      </div>
+      <div class="gauge-wrap">
+        <div class="gauge-fill" style="width:${pct}%;background:linear-gradient(90deg,#3b82f6,#22c55e);"></div>
+      </div>
+      <div class="fs-11 text-gray mt-8">
+        Window: ${irr.detection_window_days} days · Threshold: SLI>${irr.sli_threshold}
+      </div>`);
+    }
+
+    // ── Management zones panel ────────────────────────────────────────
+    function renderZones(zones) {
+      if (!zones || zones.error || !zones.management_zones) {
+        sh('zones-panel', '<div class="text-gray fs-12">Zone data unavailable</div>'); return;
+      }
+      sh('zones-panel', zones.management_zones.map(z => `
+      <div style="display:flex;align-items:center;justify-content:space-between;
+           padding:8px 12px;border-radius:10px;margin-bottom:8px;
+           background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div style="width:10px;height:10px;border-radius:50%;background:${z.color};
+               box-shadow:0 0 6px ${z.color};"></div>
+          <div>
+            <div class="fw-600 fs-13" style="color:${z.color}">Zone ${z.zone} — ${z.health}</div>
+            <div class="fs-11 text-gray">NDVI: ${z.ndvi_mean}</div>
+          </div>
+        </div>
+        <div class="fw-700">${z.area_ha} ha</div>
+      </div>`).join(''));
+
+      // Doughnut
+      const ctx = $('zones-chart');
+      if (ctx) {
+        if (_zonesChart) _zonesChart.destroy();
+        _zonesChart = new Chart(ctx, {
+          type: 'doughnut',
+          data: {
+            labels: zones.management_zones.map(z => `Zone ${z.zone}`),
+            datasets: [{
+              data: zones.management_zones.map(z => z.area_ha),
+              backgroundColor: zones.management_zones.map(z => z.color + '88'),
+              borderColor: zones.management_zones.map(z => z.color),
+              borderWidth: 2
+            }]
+          },
+          options: {
+            plugins: { legend: { position: 'right', labels: { color: '#94a3b8', font: { size: 10 } } } },
+            cutout: '60%'
+          }
+        });
+      }
+    }
+
+    // ── Load all API metrics for active field ─────────────────────────
+    async function loadMetrics() {
+      const f = _fields[_activeKey];
+      if (!f) return;
+
+      renderDiag(f);
+
+      // Reset panels to spinner
+      sh('kpi-strip', spin());
+      sh('irr-panel', spin());
+      sh('zones-panel', spin());
+      sh('insights-panel', spin());
+      st('ndvi-meta', 'Loading…');
+
+      const id = _activeKey;
+      const base = '/api/satellite';
+
+      const [idx, hist, stress, soil, irr, zones] = await Promise.all([
+        apiGet(`${base}/indices?field=${id}`).catch(() => null),
+        apiGet(`${base}/ndvi-history?field=${id}`).catch(() => null),
+        apiGet(`${base}/stress-zones?field=${id}`).catch(() => null),
+        apiGet(`${base}/soil-moisture?field=${id}`).catch(() => null),
+        apiGet(`${base}/irrigation-map?field=${id}`).catch(() => null),
+        apiGet(`${base}/crop-health?field=${id}`).catch(() => null),
+      ]);
+
+      renderKPIs(idx);
+      renderNDVIChart(hist);
+      renderStress(stress);
+      renderSoil(soil);
+      renderIrrigation(irr);
+      renderZones(zones);
+      renderInsights(f, soil, stress, irr);
+
+      // Show live badge
+      const syncEl = $('field-sync');
+      if (syncEl) { syncEl.style.display = 'inline'; setTimeout(() => syncEl.style.display = 'none', 3000); }
+    }
+
+    // ── Public: select a field ────────────────────────────────────────
+    function selectField(key) {
+      if (!_fields[key]) return;
+      _activeKey = key;
+      $('field-select').value = key;
+      highlightActive();
+      updateHUD(_fields[key]);
+      renderPlotsOverview();
+      loadMetrics();
+      // Fly map to this plot
+      if (_map && _plotLayers[key]) {
+        _map.flyToBounds(_plotLayers[key].getBounds(), { padding: [60, 60], duration: 1 });
+      }
+    }
+
+    // ── Bootstrap ─────────────────────────────────────────────────────
+    async function init() {
+      const fields = await apiGet('/api/satellite/fields').catch(() => null);
+      if (!fields || !Object.keys(fields).length) {
+        sh('plots-overview', `<div class="text-gray fs-13" style="padding:20px;">
+        No crops found. Go to <a href="/onboarding" style="color:var(--cyan)">Farm Management</a>
+        and add your crop zones first.</div>`);
+        return;
+      }
+
+      _fields = fields;
+      _activeKey = Object.keys(fields)[0];
+
+      // Init map at first crop's centroid
+      const first = fields[_activeKey];
+      initMap(first.lat, first.lon);
+      drawAllPlots();
+      renderDropdown();
+      renderPlotsOverview();
+      updateHUD(first);
+
+      // Dropdown change
+      $('field-select').addEventListener('change', e => selectField(e.target.value));
+
+      loadMetrics();
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+
+    // ── Exposed globals ────────────────────────────────────────────────
+    return {
+      selectField,
+      rescan: () => loadMetrics(),
+    };
+  })();
+</script>
+{% endblock %}

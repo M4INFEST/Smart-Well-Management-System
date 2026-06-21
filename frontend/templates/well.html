@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Well Configuration — Smart Well System{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1 class="page-title">Well Configuration & Digital Twin</h1>
+  <p class="page-subtitle">Geometry, sensor integration, Kalman filtering, Theis recovery</p>
+</div>
+
+<div class="grid grid-3 mb-12">
+  <div class="kpi-card"><span class="kpi-label">Total Volume</span><span class="kpi-value" id="kw-total">—</span><span class="kpi-sub">m³</span></div>
+  <div class="kpi-card green"><span class="kpi-label">Usable Volume</span><span class="kpi-value" id="kw-net">—</span><span class="kpi-sub" id="kw-pct">—% full</span></div>
+  <div class="kpi-card amber"><span class="kpi-label">Sediment Depth</span><span class="kpi-value" id="kw-sed">—</span><span class="kpi-sub">m estimated</span></div>
+</div>
+
+<div class="grid grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Well Parameters</div>
+    </div>
+    <div id="well-config-table"></div>
+    <hr class="divider">
+    <div class="form-group">
+      <label class="form-label">Update Current Level (m)</label>
+      <input id="new-level" class="form-control" type="number" step="0.1">
+    </div>
+    <button class="btn btn-primary" onclick="updateLevel()">Update</button>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Kalman Filter — Live Readings</div>
+    </div>
+    <div class="chart-container short"><canvas id="kalman-chart"></canvas></div>
+    <div id="kalman-stats" class="mt-8 fs-12 text-gray"></div>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Well Recovery Prediction (Theis)</div>
+    </div>
+    <div class="grid grid-2">
+      <div class="form-group">
+        <label class="form-label">Pump Rate (L/s)</label>
+        <input id="pump-rate" class="form-control" type="number" value="2" step="0.5">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Duration (hrs)</label>
+        <input id="pump-dur" class="form-control" type="number" value="4" step="0.5">
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="calcRecovery()">Calculate Recovery</button>
+    <div id="recovery-result" class="mt-12"></div>
+  </div>
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">Sediment Accumulation Model</div>
+    </div>
+    <div id="sediment-card"><div class="loading-overlay"><div class="spinner"></div></div></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script>
+async function loadWell() {
+  const d = await apiGet('/api/well/config');
+  if (!d) return;
+  setText('kw-total', fmt(d.total_volume.total_volume_m3, 3));
+  setText('kw-net',   fmt(d.net_water.net_volume_m3, 3));
+  setText('kw-pct',   d.net_water.percentage_full + '% full');
+  const rows = [
+    ['Diameter', d.diameter_m + ' m'], ['Depth', d.depth_m + ' m'],
+    ['Static Level', d.static_water_level + ' m'],
+    ['Current Level', d.current_level_m + ' m'],
+    ['Cross-section', fmt(d.total_volume.cross_section_m2,4) + ' m²'],
+    ['Water Column', d.total_volume.water_column_m + ' m'],
+    ['Status', `<span class="badge badge-${d.net_water.status==='good'?'good':d.net_water.status==='moderate'?'moderate':'critical'}">${d.net_water.status}</span>`]
+  ];
+  setHTML('well-config-table', '<table>' + rows.map(r =>
+    `<tr><td class="fw-600">${r[0]}</td><td>${r[1]}</td></tr>`).join('') + '</table>');
+
+  // Kalman chart
+  const ks = await apiGet('/api/well/sensor-readings');
+  if (ks && ks.filtered_readings.length) {
+    const fr = ks.filtered_readings;
+    lineChart('kalman-chart',
+      fr.map((_, i) => i + 1),
+      [
+        {label:'Raw', data: fr.map(r=>r.raw), borderColor:'#E74C3C', borderWidth:1, pointRadius:2},
+        {label:'Filtered', data: fr.map(r=>r.filtered), borderColor:'#1A5276', borderWidth:2, fill:false}
+      ]
+    );
+    const last = fr[fr.length-1];
+    setHTML('kalman-stats', `Filtered: <b>${last.filtered}m</b> | Bias: <b>${last.sensor_bias}m</b> | CI: [${last.ci_lower}, ${last.ci_upper}]m`);
+  }
+
+  // Sediment
+  const s = await apiGet('/api/well/sediment');
+  if (s) {
+    setText('kw-sed', s.current_sediment_m);
+    setHTML('sediment-card', `
+      <div class="grid grid-2">
+        <div><div class="stat-label">Current Sediment</div><div class="fw-bold fs-13">${s.current_sediment_m} m</div></div>
+        <div><div class="stat-label">Rate</div><div class="fw-bold fs-13">${s.accumulation_rate_m_per_day} m/day</div></div>
+        <div><div class="stat-label">Avg Turbidity</div><div class="fw-bold fs-13">${s.turbidity_avg_ntu} NTU</div></div>
+        <div><div class="stat-label">Next Maintenance</div><div class="fw-bold fs-13">${s.maintenance_date}</div></div>
+      </div>`);
+  }
+}
+async function calcRecovery() {
+  const r = await apiPost('/api/well/recovery', {
+    pump_rate_ls: parseFloat($('pump-rate').value),
+    duration_hr:  parseFloat($('pump-dur').value)
+  });
+  if (!r) return;
+  const t90 = r.time_to_90pct_recovery_min ? r.time_to_90pct_recovery_min + ' min' : 'Not reached in 120 min';
+  setHTML('recovery-result', `
+    <div class="zone-card" style="border-color:#1A5276">
+      <div class="grid grid-2">
+        <div><div class="stat-label">Max Drawdown</div><div class="zone-value text-blue">${fmt(r.max_drawdown_m,3)} m</div></div>
+        <div><div class="stat-label">90% Recovery</div><div class="zone-value text-green">${t90}</div></div>
+      </div>
+    </div>
+    <div class="chart-container short mt-8"><canvas id="recovery-chart"></canvas></div>`);
+  const prof = r.recovery_profile;
+  lineChart('recovery-chart', prof.map(p=>p.minutes_after_stop),
+    [{label:'% Recovered', data: prof.map(p=>p.pct_recovered),
+      borderColor:'#27AE60', backgroundColor:'rgba(39,174,96,0.1)', fill:true}]);
+}
+async function updateLevel() {
+  const v = parseFloat($('new-level').value);
+  if (isNaN(v)) return toast('Enter a valid level', 'error');
+  await apiPost('/api/well/config', {current_water_level: v});
+  toast('Water level updated', 'success');
+  loadWell();
+}
+loadWell();
+</script>{% endblock %}

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Location & GIS — Smart Well System{% endblock %}
+{% block content %}
+<div class="page-title">Location & GIS Intelligence</div>
+<div class="page-subtitle">Spatial data extraction — soil, aquifer, climate, terrain</div>
+<div class="grid grid-2">
+  <div class="card">
+    <div class="card-title mb-12">Farm Location</div>
+    <div class="map-placeholder" style="min-height:200px">
+      <span class="map-icon">🗺️</span>
+      <span id="farm-addr">Loading…</span>
+      <span id="farm-coords" class="fs-12" style="opacity:0.7">—</span>
+    </div>
+    <hr class="divider">
+    <div class="grid grid-2 mt-8">
+      <div><div class="stat-label">Farm Area</div><div class="fw-bold" id="farm-area">—</div></div>
+      <div><div class="stat-label">TWI Index</div><div class="fw-bold" id="farm-twi">—</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title mb-12">Spatial Parameters</div>
+    <div id="spatial-params"><div class="loading-overlay"><div class="spinner"></div></div></div>
+  </div>
+  <div class="card">
+    <div class="card-title mb-12">Kriging Interpolation</div>
+    <div class="form-group"><label class="form-label">Target Parameter</label>
+      <select id="kriging-param" class="form-control">
+        <option>Rainfall</option><option>Ksat</option><option>Aquifer Depth</option>
+      </select></div>
+    <button class="btn btn-primary" onclick="runKriging()">▶ Run Kriging</button>
+    <div id="kriging-result" class="mt-12"></div>
+  </div>
+  <div class="card">
+    <div class="card-title mb-12">Soil Classification</div>
+    <div id="soil-card"><div class="loading-overlay"><div class="spinner"></div></div></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script>
+async function loadLocation() {
+  const d = await apiGet('/api/location/data');
+  if (!d) return;
+  setText('farm-addr', d.address);
+  setText('farm-coords', `Lat ${d.centroid.lat}, Lng ${d.centroid.lng}`);
+  setText('farm-area', d.area_ha + ' ha');
+  setText('farm-twi', d.twi);
+  const rows = [
+    ['Soil Texture', d.soil_texture],
+    ['Ksat', d.ksat_mm_hr + ' mm/hr'],
+    ['Depth to Water', d.depth_to_water_m + ' m'],
+    ['Annual Rainfall', d.annual_rainfall_mm + ' mm'],
+    ['Aquifer Transmissivity', d.aquifer_transmissivity + ' m²/s'],
+    ['Aquifer Storativity', d.aquifer_storativity],
+    ['TWI Index', d.twi],
+  ];
+  setHTML('spatial-params', '<table>' + rows.map(r =>
+    `<tr><td class="fw-600">${r[0]}</td><td>${r[1]}</td></tr>`).join('') + '</table>');
+  setHTML('soil-card', `
+    <div class="zone-card" style="border-color:#1E8449">
+      <div class="zone-label">Primary Soil Class</div>
+      <div class="zone-value text-green">${d.soil_texture}</div>
+    </div>
+    <div class="grid grid-2 mt-8">
+      <div><div class="stat-label">Method</div><div class="fw-600 fs-13">Random Forest (LUCAS)</div></div>
+      <div><div class="stat-label">Resolution</div><div class="fw-600 fs-13">10m (Sentinel-2)</div></div>
+    </div>`);
+}
+async function runKriging() {
+  const r = await apiPost('/api/location/kriging', {stations: [
+    {lat:11.1,lng:78.8,value:780},{lat:11.2,lng:79.1,value:810},{lat:11.0,lng:79.0,value:760}
+  ]});
+  if (!r) return;
+  setHTML('kriging-result', `
+    <div class="zone-card" style="border-color:#1A5276">
+      <div class="stat-label">Estimate</div>
+      <div class="zone-value text-blue">${fmt(r.estimate, 1)}</div>
+      <div class="fs-12 text-gray">95% CI: ${fmt(r.ci_95[0],1)} – ${fmt(r.ci_95[1],1)}</div>
+      <div class="fs-12 text-gray">Variance: ${fmt(r.variance,2)}</div>
+    </div>`);
+}
+loadLocation();
+</script>{% endblock %}

@@ -1,0 +1,444 @@
+{% extends "base.html" %}
+{% block title %}Admin Portal — Smart Well System{% endblock %}
+{% block content %}
+<div class="page-title">🛡️ Admin Portal</div>
+<div class="page-subtitle">Manage users, view/edit farm data, monitor system health</div>
+
+<!-- ── User Selector ── -->
+<div class="card mb-12" style="border-color: rgba(255,184,0,0.3); background: rgba(20,10,0,0.5);">
+  <div class="card-header">
+    <div>
+      <div class="card-title" style="color: var(--neon-amber);">👤 Select User to Manage</div>
+      <div class="card-subtitle" id="viewing-info">Select a farmer to view and edit their data</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <select id="admin-global-user-select" onchange="selectUser(this.value)"
+        style="background:rgba(0,0,0,0.5);border:1px solid rgba(255,184,0,0.4);color:#fff;padding:8px 12px;border-radius:8px;outline:none;font-family:'Inter',sans-serif;min-width:220px;">
+        <option value="">-- Select a Farmer --</option>
+      </select>
+      <button class="btn btn-outline btn-sm" onclick="loadAllUsers()">🔄 Refresh</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── KPI Row (visible when user selected) ── -->
+<div class="grid grid-3 mb-12" id="user-kpis" style="display:none;"></div>
+
+<!-- ── User Farm Data ── -->
+<div id="user-data-section" style="display:none;">
+  <div class="grid grid-2 mb-12">
+
+    <!-- Farm Config Panel -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">🏡 Farm Configuration</div>
+        <button class="btn btn-primary btn-sm" onclick="saveFarmConfig()">💾 Save</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;" id="farm-config-form">
+        <div class="form-group">
+          <label class="form-label">Farm Name</label>
+          <input class="form-control" id="cfg-farm-name" type="text" placeholder="e.g. Ravi's Farm">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Latitude</label>
+          <input class="form-control" id="cfg-lat" type="number" step="0.0001" placeholder="e.g. 11.1500">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Longitude</label>
+          <input class="form-control" id="cfg-lon" type="number" step="0.0001" placeholder="e.g. 78.9500">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Total Area (ha)</label>
+          <input class="form-control" id="cfg-area" type="number" step="0.1" placeholder="e.g. 10.5">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Well Depth (m)</label>
+          <input class="form-control" id="cfg-well-depth" type="number" step="0.1" placeholder="e.g. 15.0">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Well Diameter (m)</label>
+          <input class="form-control" id="cfg-well-diameter" type="number" step="0.01" placeholder="e.g. 0.45">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Current Water Level (m)</label>
+          <input class="form-control" id="cfg-water-level" type="number" step="0.1" placeholder="e.g. 8.5">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Sediment Depth (m)</label>
+          <input class="form-control" id="cfg-sediment" type="number" step="0.1" placeholder="e.g. 0.3">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Dead Storage (m)</label>
+          <input class="form-control" id="cfg-dead-storage" type="number" step="0.1" placeholder="e.g. 0.5">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Pump Power (HP)</label>
+          <input class="form-control" id="cfg-pump-power" type="number" step="0.5" placeholder="e.g. 5.0">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Pump Flow (L/min)</label>
+          <input class="form-control" id="cfg-pump-flow" type="number" step="10" placeholder="e.g. 200">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Annual Rainfall (mm)</label>
+          <input class="form-control" id="cfg-rainfall" type="number" step="1" placeholder="e.g. 785">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Soil Texture</label>
+          <select class="form-control" id="cfg-soil">
+            <option value="">-- Select --</option>
+            <option>Sandy</option><option>Sandy Loam</option><option>Loam</option>
+            <option>Clay Loam</option><option>Clay</option><option>Silty Loam</option>
+            <option>Black Cotton</option><option>Red Laterite</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Field Area (ha)</label>
+          <input class="form-control" id="cfg-field-area" type="number" step="0.1" placeholder="e.g. 2.0">
+        </div>
+      </div>
+    </div>
+
+    <!-- Crops Panel -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">🌾 Crops</div>
+        <button class="btn btn-success btn-sm" onclick="openAddCropModal()">+ Add Crop</button>
+      </div>
+      <div id="admin-crops-table">
+        <div class="loading-overlay"><div class="spinner"></div></div>
+      </div>
+      <div id="add-crop-inline" style="display:none;margin-top:12px;padding:12px;background:rgba(0,245,255,0.04);border:1px solid rgba(0,245,255,0.12);border-radius:10px;">
+        <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:8px;align-items:end;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Crop</label>
+            <select class="form-control" id="new-admin-crop-name">
+              <option>Rice</option><option>Wheat</option><option>Sugarcane</option>
+              <option>Cotton</option><option>Maize</option><option>Vegetables</option>
+              <option>Groundnut</option><option>Sunflower</option><option>Sorghum</option><option>Other</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Area (ha)</label>
+            <input class="form-control" id="new-admin-crop-area" type="number" step="0.1" min="0.1" placeholder="1.0">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Stage</label>
+            <select class="form-control" id="new-admin-crop-stage">
+              <option>Sowing</option><option>Germination</option><option>Vegetative</option>
+              <option>Flowering</option><option>Grain Fill</option><option>Maturity</option><option>Harvest</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Water</label>
+            <select class="form-control" id="new-admin-crop-water">
+              <option value="watered">💧 Watered</option>
+              <option value="pending">⏳ Pending</option>
+              <option value="dry">🌵 Dry</option>
+            </select>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px;">
+            <label class="form-label">&nbsp;</label>
+            <button class="btn btn-success btn-sm" onclick="addAdminCrop()">✓ Add</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── System Section ── -->
+<div class="grid grid-3">
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">🔧 Service Health</div>
+      <button class="btn btn-outline btn-sm" onclick="loadMetrics()">🔄</button>
+    </div>
+    <div id="services-list"><div class="loading-overlay"><div class="spinner"></div></div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">🤖 ML Model Drift</div>
+      <button class="btn btn-primary btn-sm" onclick="loadDrift()">Check</button>
+    </div>
+    <div id="drift-list"><div class="loading-overlay"><div class="spinner"></div></div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title mb-12">👥 All Users</div>
+    <div id="users-list"><div class="loading-overlay"><div class="spinner"></div></div></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  var _selectedUser = null;
+  var _adminCrops = [];
+
+  // ── Load all users into dropdowns ──────────────────────────────
+  async function loadAllUsers() {
+    const d = await apiGet('/api/admin/users');
+    if (!d) return;
+
+    const sel = $('admin-global-user-select');
+    const farmers = d.users.filter(u => u.role === 'user');
+    sel.innerHTML = '<option value="">-- Select a Farmer --</option>' +
+      farmers.map(u => `<option value="${u.id}">${u.name} (${u.id})</option>`).join('');
+
+    // Also populate the users table
+    setHTML('users-list', `<table>
+      <tr><th>Name</th><th>Role</th><th>ID</th></tr>
+      ${d.users.map(u => `<tr>
+        <td class="fw-600">${u.name}</td>
+        <td><span class="badge badge-${u.role === 'admin' ? 'critical' : 'good'}">${u.role.toUpperCase()}</span></td>
+        <td class="fs-12 text-gray">${u.id}</td>
+      </tr>`).join('')}
+    </table>`);
+  }
+
+  // ── Switch the admin header dropdown too ──────────────────────
+  async function selectUser(userId) {
+    _selectedUser = userId;
+    if (!userId) {
+      $('user-data-section').style.display = 'none';
+      $('user-kpis').style.display = 'none';
+      setText('viewing-info', 'Select a farmer to view and edit their data');
+      return;
+    }
+
+    // Tell Flask who admin is viewing
+    await fetch('/api/auth/select-user', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({user_id: userId})
+    });
+
+    // Sync header dropdown
+    const headerSel = $('admin-user-select');
+    if (headerSel) headerSel.value = userId;
+
+    setText('viewing-info', `Viewing: ${userId}`);
+    await loadUserData(userId);
+  }
+
+  // ── Load farm data for selected user ──────────────────────────
+  async function loadUserData(username) {
+    $('user-data-section').style.display = 'none';
+    $('user-kpis').style.display = 'none';
+
+    const d = await apiGet(`/api/admin/user-farm-data?username=${username}`);
+    if (!d || !d.farm) return;
+    const f = d.farm;
+
+    // Fill KPIs
+    const wl = f.current_water_level;
+    const wd = f.well_depth;
+    const pct = (wl && wd) ? Math.round(wl / wd * 100) : null;
+    const crops = f.crops || [];
+
+    setHTML('user-kpis', [
+      ['💧 Water Level', pct != null ? pct + '%' : 'Not configured', f.sufficiency_status || '—'],
+      ['🌾 Crops', crops.length, crops.map(c => c.name || c.crop_type).join(', ') || 'None added'],
+      ['📐 Farm Area', f.area_ha != null ? f.area_ha + ' ha' : 'Not set', f.address || '—'],
+    ].map(([l, v, s]) => `<div class="kpi-card">
+      <div class="kpi-label">${l}</div>
+      <div class="kpi-value" style="font-size:20px">${v}</div>
+      <div class="kpi-sub">${s}</div>
+    </div>`).join(''));
+    $('user-kpis').style.display = 'grid';
+
+    // Fill farm config fields (only if value is not null)
+    function setVal(id, val) {
+      const el = $(id);
+      if (el && val != null) el.value = val;
+      else if (el) el.value = '';
+    }
+    setVal('cfg-farm-name', f.farm_name);
+    setVal('cfg-lat', f.lat);
+    setVal('cfg-lon', f.lon);
+    setVal('cfg-area', f.area_ha);
+    setVal('cfg-field-area', f.field_area_ha);
+    setVal('cfg-well-depth', f.well_depth);
+    setVal('cfg-well-diameter', f.well_diameter);
+    setVal('cfg-water-level', f.current_water_level);
+    setVal('cfg-sediment', f.sediment_depth);
+    setVal('cfg-dead-storage', f.dead_storage);
+    setVal('cfg-pump-power', f.pump_power_hp);
+    setVal('cfg-pump-flow', f.pump_flow_lpm);
+    setVal('cfg-rainfall', f.annual_rainfall);
+    if (f.soil_texture) $('cfg-soil').value = f.soil_texture;
+
+    // Fill crops table
+    _adminCrops = crops;
+    renderAdminCrops();
+
+    $('user-data-section').style.display = 'block';
+  }
+
+  function renderAdminCrops() {
+    if (_adminCrops.length === 0) {
+      setHTML('admin-crops-table', '<div style="padding:20px;text-align:center;color:var(--gray);">No crops added yet. Click + Add Crop.</div>');
+      return;
+    }
+    const COLORS = {Rice:'#22C55E',Wheat:'#EAB308',Cotton:'#E2E8F0',Maize:'#F97316',Sugarcane:'#A855F7',Vegetables:'#10B981',Groundnut:'#D97706',Other:'#64748B'};
+    setHTML('admin-crops-table', `<table class="crop-table" style="width:100%">
+      <tr>
+        <th>Crop</th><th>Area (ha)</th><th>Stage</th><th>Water</th><th>Action</th>
+      </tr>
+      ${_adminCrops.map((c, i) => {
+        const name = c.name || c.crop_type || 'Unknown';
+        const area = c.area || c.crop_area_ha || 0;
+        const stage = c.stage || '—';
+        const water = c.water || c.water_status || 'pending';
+        const color = COLORS[name] || '#64748B';
+        const statusMap = {watered:'💧 Watered',pending:'⏳ Pending',dry:'🌵 Dry'};
+        return `<tr>
+          <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${color};margin-right:6px;"></span>${name}</td>
+          <td>${parseFloat(area).toFixed(1)} ha</td>
+          <td><span class="badge badge-info">${stage}</span></td>
+          <td>${statusMap[water] || water}</td>
+          <td><button class="btn btn-outline btn-sm" style="padding:2px 6px;" onclick="removeAdminCrop(${i})">🗑</button></td>
+        </tr>`;
+      }).join('')}
+    </table>`);
+  }
+
+  function openAddCropModal() {
+    const el = $('add-crop-inline');
+    if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
+  }
+
+  async function addAdminCrop() {
+    const name = $('new-admin-crop-name').value;
+    const area = parseFloat($('new-admin-crop-area').value);
+    const stage = $('new-admin-crop-stage').value;
+    const water = $('new-admin-crop-water').value;
+
+    if (!area || isNaN(area) || area <= 0) { toast('Enter a valid area', 'warning'); return; }
+
+    const id = Date.now();
+    _adminCrops.push({id, name, area, stage, water});
+    renderAdminCrops();
+    $('new-admin-crop-area').value = '';
+    await saveAdminCrops();
+    toast(`${name} added!`, 'success');
+  }
+
+  async function removeAdminCrop(idx) {
+    _adminCrops.splice(idx, 1);
+    renderAdminCrops();
+    await saveAdminCrops();
+    toast('Crop removed', 'info');
+  }
+
+  async function saveAdminCrops() {
+    if (!_selectedUser) return;
+    try {
+      await apiPost('/api/admin/user-crops', {username: _selectedUser, crops: _adminCrops});
+      // Also sync to crop intelligence
+      await apiPost('/api/crop/sync-farm-crops', {crops: _adminCrops});
+    } catch(e) { console.error('Crop save error', e); }
+  }
+
+  async function saveFarmConfig() {
+    if (!_selectedUser) { toast('Select a user first', 'warning'); return; }
+    const updates = {};
+    const fields = {
+      'cfg-farm-name': 'farm_name', 'cfg-lat': 'lat', 'cfg-lon': 'lon',
+      'cfg-area': 'area_ha', 'cfg-field-area': 'field_area_ha',
+      'cfg-well-depth': 'well_depth', 'cfg-well-diameter': 'well_diameter',
+      'cfg-water-level': 'current_water_level', 'cfg-sediment': 'sediment_depth',
+      'cfg-dead-storage': 'dead_storage', 'cfg-pump-power': 'pump_power_hp',
+      'cfg-pump-flow': 'pump_flow_lpm', 'cfg-rainfall': 'annual_rainfall',
+      'cfg-soil': 'soil_texture'
+    };
+    for (const [id, key] of Object.entries(fields)) {
+      const el = $(id);
+      if (el && el.value !== '') updates[key] = el.value;
+    }
+    try {
+      const r = await apiPost('/api/admin/user-farm-data', {username: _selectedUser, updates});
+      if (r && r.success) {
+        toast('Farm config saved!', 'success');
+        await loadUserData(_selectedUser);
+      } else {
+        toast('Save failed', 'error');
+      }
+    } catch(e) {
+      toast('Error saving: ' + e.message, 'error');
+    }
+  }
+  // Make saveFarmConfig also use PUT
+  async function saveFarmConfig() {
+    if (!_selectedUser) { toast('Select a user first', 'warning'); return; }
+    const updates = {};
+    const fields = {
+      'cfg-farm-name': 'farm_name', 'cfg-lat': 'lat', 'cfg-lon': 'lon',
+      'cfg-area': 'area_ha', 'cfg-field-area': 'field_area_ha',
+      'cfg-well-depth': 'well_depth', 'cfg-well-diameter': 'well_diameter',
+      'cfg-water-level': 'current_water_level', 'cfg-sediment': 'sediment_depth',
+      'cfg-dead-storage': 'dead_storage', 'cfg-pump-power': 'pump_power_hp',
+      'cfg-pump-flow': 'pump_flow_lpm', 'cfg-rainfall': 'annual_rainfall',
+      'cfg-soil': 'soil_texture'
+    };
+    for (const [id, key] of Object.entries(fields)) {
+      const el = $(id);
+      if (el && el.value !== '') updates[key] = el.value;
+    }
+    try {
+      const res = await fetch('/api/admin/user-farm-data', {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({username: _selectedUser, updates})
+      });
+      const r = await res.json();
+      if (r.success) {
+        toast('Farm config saved!', 'success');
+        await loadUserData(_selectedUser);
+      } else {
+        toast('Save failed: ' + (r.error || ''), 'error');
+      }
+    } catch(e) {
+      toast('Error saving: ' + e.message, 'error');
+    }
+  }
+
+  // ── System health ──────────────────────────────────────────────
+  async function loadMetrics() {
+    const d = await apiGet('/api/admin/system-metrics');
+    if (!d) return;
+    setHTML('services-list', d.services.map(s => `
+      <div class="flex-between" style="padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06)">
+        <span class="fw-600 fs-13">${s.name}</span>
+        <span class="flex-center gap-8">
+          <span class="badge badge-good">${s.status.toUpperCase()}</span>
+          <span class="fs-12 text-gray">${s.latency_ms}ms</span>
+        </span>
+      </div>`).join(''));
+  }
+
+  async function loadDrift() {
+    const d = await apiGet('/api/admin/model-drift');
+    if (!d) return;
+    setHTML('drift-list', d.models.map(m => `
+      <div class="zone-card" style="border-color:${m.drift?'#E74C3C':'#27AE60'};margin-bottom:8px">
+        <div class="flex-between">
+          <div>
+            <div class="zone-label">${m.name}</div>
+            <div class="fs-12 text-gray">PSI: ${m.psi} | KS: ${m.ks_stat}</div>
+          </div>
+          <span class="badge ${m.drift?'badge-critical':'badge-good'}">${m.drift?'DRIFT':'OK'}</span>
+        </div>
+        ${progressBar(m.psi/0.3*100, m.drift?'red':'green')}
+      </div>`).join('') +
+      (d.retrain_triggered ? '<div class="alert-item warning mt-8">🔄 Retraining triggered</div>' : ''));
+  }
+
+  // ── Init ──────────────────────────────────────────────────────
+  loadAllUsers();
+  loadMetrics();
+  loadDrift();
+</script>
+{% endblock %}

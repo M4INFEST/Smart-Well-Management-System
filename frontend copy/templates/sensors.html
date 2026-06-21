@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}IoT Sensors — Smart Well System{% endblock %}
+{% block content %}
+<div class="page-title">IoT Sensor Hub</div>
+<div class="page-subtitle">Real-time sensor monitoring, fusion, anomaly detection, calibration</div>
+<div class="grid grid-2">
+  <div class="card">
+    <div class="card-header"><div class="card-title">Connected Sensors</div>
+      <button class="btn btn-outline btn-sm" onclick="loadSensors()">🔄 Refresh</button></div>
+    <div id="sensors-list"><div class="loading-overlay"><div class="spinner"></div></div></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><div class="card-title">Sensor Fusion</div>
+      <button class="btn btn-primary btn-sm" onclick="runFusion()">▶ Fuse</button></div>
+    <div id="fusion-result"><div class="text-gray fs-13">Click Fuse to run weighted least-squares fusion</div></div>
+    <hr class="divider">
+    <div class="card-title mb-12 mt-8">Calibrate Sensor</div>
+    <div class="grid grid-2">
+      <div class="form-group"><label class="form-label">Sensor ID</label>
+        <input id="cal-id" class="form-control" value="s001"></div>
+      <div class="form-group"><label class="form-label">Reference Reading</label>
+        <input id="cal-ref" class="form-control" type="number" step="0.01" value="6.80"></div>
+    </div>
+    <button class="btn btn-success btn-sm" onclick="calibrate()">Apply Calibration</button>
+    <div id="cal-result" class="mt-8"></div>
+  </div>
+  <div class="card">
+    <div class="card-title mb-12">Anomaly Detection (CUSUM + Z-score)</div>
+    <div class="form-group"><label class="form-label">Sensor ID</label>
+      <select id="anom-id" class="form-control">
+        <option value="s001">s001 — Water Level</option>
+        <option value="s002">s002 — Rain Gauge</option>
+        <option value="s005">s005 — Turbidity</option>
+      </select></div>
+    <button class="btn btn-primary btn-sm" onclick="detectAnomaly()">Detect Anomalies</button>
+    <div id="anom-result" class="mt-12"></div>
+  </div>
+  <div class="card">
+    <div class="card-title mb-12">Battery Life Estimates</div>
+    <div id="battery-list"><div class="loading-overlay"><div class="spinner"></div></div></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script>
+const SENSOR_ICONS = {'Water Level':'💧','Rain Gauge':'🌧️','Temperature':'🌡️','Humidity':'💦','Turbidity':'🌊'};
+async function loadSensors() {
+  const d = await apiGet('/api/sensors/');
+  if (!d) return;
+  setHTML('sensors-list', d.sensors.map(s => `
+    <div class="sensor-tile">
+      <span class="sensor-icon">${SENSOR_ICONS[s.type]||'📡'}</span>
+      <div class="sensor-info">
+        <div class="sensor-name">${s.type} <span class="fs-12 text-gray">(${s.id})</span></div>
+        <div style="display:flex;align-items:baseline;gap:4px">
+          <span class="sensor-value">${fmt(s.live_value,2)}</span>
+          <span class="sensor-unit">${s.unit}</span>
+        </div>
+        <div class="fs-12 text-gray">Signal: ${s.signal_strength}% | Updated: ${s.last_reading}</div>
+      </div>
+      <div style="text-align:right">
+        <span class="sensor-status ${s.status}">${s.status.toUpperCase()}</span>
+        <div class="fs-12 text-gray mt-8">🔋 ${s.battery}%</div>
+      </div>
+    </div>`).join(''));
+  // Battery list
+  setHTML('battery-list', d.sensors.map(s => `
+    <div class="flex-between mb-8">
+      <span class="fw-600 fs-13">${s.id} — ${s.type}</span>
+      <span class="fs-12 ${s.battery<20?'text-red':s.battery<50?'text-amber':'text-green'}">${s.battery}%</span>
+    </div>
+    ${progressBar(s.battery, s.battery<20?'red':s.battery<50?'amber':'green')}`).join(''));
+}
+async function runFusion() {
+  const r = await apiGet('/api/sensors/fusion');
+  if (!r) return;
+  setHTML('fusion-result', `
+    <div class="zone-card" style="border-color:#1A5276">
+      <div class="grid grid-2">
+        <div><div class="stat-label">Fused Level</div>
+          <div class="zone-value text-blue">${fmt(r.fused_water_level_m,3)} m</div></div>
+        <div><div class="stat-label">Uncertainty</div>
+          <div class="zone-value">${fmt(r.uncertainty_m,4)} m</div></div>
+        <div><div class="stat-label">Sensors Used</div>
+          <div class="fw-bold">${r.n_sensors}</div></div>
+        <div><div class="stat-label">Rain</div>
+          <div class="fw-bold">${r.rain_mm} mm</div></div>
+      </div>
+    </div>`);
+}
+async function detectAnomaly() {
+  const id = $('anom-id').value;
+  const r = await apiGet('/api/sensors/anomaly/' + id);
+  if (!r) return;
+  const a = r.anomaly_result;
+  setHTML('anom-result', `
+    <div class="alert-item ${a.anomaly ? 'critical' : 'info'}">
+      <span class="alert-icon">${a.anomaly ? '⚠️' : '✅'}</span>
+      <div class="alert-msg">
+        <b>${a.anomaly ? 'ANOMALY DETECTED' : 'No anomaly detected'}</b><br>
+        Type: ${a.type || 'None'} | Severity: ${a.severity}
+      </div>
+    </div>`);
+}
+async function calibrate() {
+  const r = await apiPost('/api/sensors/calibrate', {
+    sensor_id: $('cal-id').value,
+    reference_reading: parseFloat($('cal-ref').value)
+  });
+  if (!r) return;
+  setHTML('cal-result', `<div class="alert-item info">
+    Offset applied: <b>${fmt(r.offset_m,4)} m</b> at ${new Date(r.calibrated_at).toLocaleTimeString()}</div>`);
+  toast('Sensor calibrated', 'success');
+}
+loadSensors();
+</script>{% endblock %}

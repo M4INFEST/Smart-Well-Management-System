@@ -1,0 +1,12 @@
+{
+  "typeCheckingMode": "off",
+  "reportMissingImports": false,
+  "exclude": [
+    "frontend/**",
+    "**/node_modules",
+    "**/__pycache__",
+    "**/.git",
+    "**/.vscode",
+    "**/.*"
+  ]
+}

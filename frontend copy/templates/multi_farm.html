@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Multi-Farm Dashboard — Smart Well System{% endblock %}
+{% block content %}
+<div class="page-title">Multi-Farm Dashboard</div>
+<div class="page-subtitle">Portfolio risk, benchmarking, federated learning (FedAvg + differential privacy)</div>
+<div class="grid grid-4 mb-12" id="portfolio-kpis"></div>
+<div class="grid grid-2">
+  <div class="card">
+    <div class="card-header"><div class="card-title">Farm Portfolio Map</div>
+      <button class="btn btn-primary btn-sm" onclick="loadPortfolio()">🔄 Refresh</button></div>
+    <div id="farm-portfolio-list"></div>
+  </div>
+  <div class="card">
+    <div class="card-title mb-12">Portfolio Risk Score (Gaussian Copula)</div>
+    <div id="risk-card"><div class="loading-overlay"><div class="spinner"></div></div></div>
+    <hr class="divider">
+    <div class="card-title mb-12">Benchmark Farm Performance</div>
+    <div class="form-group"><label class="form-label">Select Farm</label>
+      <select id="bench-farm" class="form-control">
+        <option value="farm-001">GreenAcres</option>
+        <option value="farm-002">SunField</option>
+        <option value="farm-003">BlueLake</option>
+        <option value="farm-004">RedSoil</option>
+      </select></div>
+    <button class="btn btn-primary btn-sm" onclick="runBenchmark()">Benchmark</button>
+    <div id="bench-result" class="mt-12"></div>
+  </div>
+  <div class="card" style="grid-column:1/-1">
+    <div class="card-header"><div class="card-title">Federated Model Update (FedAvg + ε-DP)</div>
+      <button class="btn btn-success" onclick="runFederated()">▶ Run Federated Round</button></div>
+    <div id="federated-result" class="mt-8">
+      <div class="text-gray fs-13">Click to aggregate model updates across all farms without sharing raw data.</div>
+    </div>
+    <div class="chart-container short mt-12"><canvas id="portfolio-chart"></canvas></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function loadPortfolio() {
+  const d = await apiGet('/api/multi-farm/portfolio');
+  if (!d) return;
+  const statusColour = {Sufficient:'#27AE60','At Risk':'#F39C12',Insufficient:'#E74C3C'};
+  setHTML('portfolio-kpis', [
+    ['Total Farms', d.count, '', ''],
+    ['Sufficient',  d.farms.filter(f=>f.status==='Sufficient').length, 'farms', 'green'],
+    ['At Risk',     d.farms.filter(f=>f.status==='At Risk').length,    'farms', 'amber'],
+    ['Critical',    d.farms.filter(f=>f.status==='Insufficient').length,'farms','red'],
+  ].map(([l,v,s,c]) => `<div class="kpi-card ${c}"><div class="kpi-label">${l}</div>
+    <div class="kpi-value">${v}</div><div class="kpi-sub">${s}</div></div>`).join(''));
+  setHTML('farm-portfolio-list', d.farms.map(f => `
+    <div class="zone-card" style="border-color:${statusColour[f.status]};margin-bottom:8px">
+      <div class="flex-between">
+        <div>
+          <div class="zone-label">${f.name} <span class="fs-12 text-gray">(${f.id})</span></div>
+          <div class="fs-12 text-gray">${f.crop} · ${f.area} ha · Lat ${f.lat}</div>
+        </div>
+        <div style="text-align:right">
+          ${statusBadge(f.status)}
+          <div class="fs-12 mt-8">Score: <b>${f.score}</b></div>
+        </div>
+      </div>
+      ${progressBar(f.score, f.score>70?'green':f.score>40?'amber':'red')}
+    </div>`).join(''));
+  barChart('portfolio-chart',
+    d.farms.map(f=>f.name),
+    [{label:'Sustainability Score', data:d.farms.map(f=>f.score),
+      backgroundColor:d.farms.map(f=>f.score>70?'#27AE60':f.score>40?'#F39C12':'#E74C3C')}]);
+}
+async function loadRisk() {
+  const d = await apiGet('/api/multi-farm/risk-score');
+  if (!d) return;
+  setHTML('risk-card', `
+    <div class="flex-center gap-8 mb-12">
+      <div class="stat-big text-${d.portfolio_risk_score>60?'red':d.portfolio_risk_score>30?'amber':'green'}">${d.portfolio_risk_score}</div>
+      <div><div class="fw-bold fs-13">Portfolio Risk Score</div>
+        <div class="fs-12 text-gray">Avg sustainability: ${d.avg_sustainability}</div></div>
+    </div>
+    ${progressBar(d.portfolio_risk_score,'red')}
+    ${d.critical_farms.length ? `<div class="alert-item critical mt-8">
+      <span class="alert-icon">🔴</span>
+      <span>Critical farms: ${d.critical_farms.join(', ')}</span>
+    </div>` : '<div class="alert-item info mt-8"><span>✅ No critical farms in portfolio</span></div>'}
+    <div class="fs-12 text-gray mt-8">${d.correlation}</div>`);
+}
+async function runBenchmark() {
+  const id = $('bench-farm').value;
+  const d = await apiGet('/api/multi-farm/benchmark/' + id);
+  if (!d) return;
+  setHTML('bench-result', `
+    <div class="zone-card" style="border-color:#6C3483">
+      <div class="grid grid-2">
+        <div><div class="stat-label">Farm Score</div><div class="zone-value">${d.farm.score}</div></div>
+        <div><div class="stat-label">Peer Avg</div><div class="zone-value">${d.peer_avg_score}</div></div>
+        <div><div class="stat-label">Percentile</div><div class="zone-value text-green">${d.percentile_rank}th</div></div>
+        <div><div class="stat-label">Peers Compared</div><div class="fw-bold">${d.peer_count}</div></div>
+      </div>
+      <div class="fs-12 text-gray mt-8">Top metric: ${d.top_metric}</div>
+    </div>`);
+}
+async function runFederated() {
+  const r = await apiPost('/api/multi-farm/federated-update', {});
+  if (!r) return;
+  setHTML('federated-result', `
+    <div class="zone-card" style="border-color:#1E8449">
+      <div class="grid grid-3">
+        <div><div class="stat-label">Farms Participated</div><div class="zone-value text-green">${r.farms_participated}</div></div>
+        <div><div class="stat-label">Accuracy Gain</div><div class="zone-value">+${r.accuracy_improvement}%</div></div>
+        <div><div class="stat-label">Privacy Budget ε</div><div class="zone-value">${r.privacy_budget_epsilon}</div></div>
+      </div>
+      <div class="fs-12 text-gray mt-8">Rounds: ${r.rounds} | Algorithm: FedAvg + Gaussian noise (ε-DP) | ${r.timestamp.slice(0,19)}</div>
+    </div>`);
+  toast('Federated update complete — all farms improved', 'success');
+}
+loadPortfolio(); loadRisk();
+</script>
+{% endblock %}

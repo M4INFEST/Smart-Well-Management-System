@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Well System - Login</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #0a0e17;
+            --bg-panel: rgba(16, 24, 40, 0.7);
+            --border-glow: rgba(0, 245, 255, 0.3);
+            --neon-blue: #00f5ff;
+            --neon-cyan: #00d4ff;
+            --neon-green: #00ff88;
+            --text-light: #e0f2fe;
+            --text-muted: #94a3b8;
+            --input-bg: rgba(255, 255, 255, 0.05);
+            --gradient-primary: linear-gradient(135deg, #00f5ff 0%, #0077ff 100%);
+            --gradient-admin: linear-gradient(135deg, #ff0077 0%, #7700ff 100%);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-light);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Animated Background Elements */
+        .bg-blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(120px);
+            z-index: 0;
+            opacity: 0.6;
+            animation: float 20s infinite alternate cubic-bezier(0.5, 0, 0.5, 1);
+        }
+
+        .blob-1 { width: 50vw; height: 50vw; background: rgba(0, 245, 255, 0.15); top: -20vh; left: -10vw; }
+        .blob-2 { width: 40vw; height: 40vw; background: rgba(0, 119, 255, 0.15); bottom: -10vh; right: -10vw; animation-delay: -5s; }
+        .blob-3 { width: 30vw; height: 30vw; background: rgba(119, 0, 255, 0.1); top: 30vh; left: 40vw; animation-delay: -10s; }
+
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(50px, 50px) scale(1.1); }
+        }
+
+        .grid-pattern {
+            position: absolute;
+            inset: 0;
+            background-image: 
+                linear-gradient(to right, rgba(255,255,255,0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            z-index: 0;
+            perspective: 1000px;
+            transform: rotateX(60deg) scale(2);
+            transform-origin: top;
+            opacity: 0.5;
+            mask-image: linear-gradient(to bottom, rgba(0,0,0,1), rgba(0,0,0,0));
+            -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,1), rgba(0,0,0,0));
+        }
+
+        .login-container {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            max-width: 480px;
+            padding: 2rem;
+            perspective: 1000px;
+        }
+
+        .auth-card {
+            background: var(--bg-panel);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            padding: 3rem 2.5rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), 
+                        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            transition: all 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .auth-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; height: 1px;
+            background: linear-gradient(90deg, transparent, var(--neon-cyan), transparent);
+            opacity: 0.5;
+        }
+
+        .logo-section {
+            text-align: center;
+            margin-bottom: 2.5rem;
+        }
+
+        .logo-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            display: inline-block;
+            background: var(--gradient-primary);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 10px rgba(0, 245, 255, 0.5));
+            animation: pulse 3s infinite alternate;
+        }
+
+        @keyframes pulse {
+            0% { filter: drop-shadow(0 0 10px rgba(0, 245, 255, 0.5)); }
+            100% { filter: drop-shadow(0 0 20px rgba(0, 245, 255, 0.8)); }
+        }
+
+        .brand-name {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .brand-subtitle {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-top: 0.5rem;
+            font-weight: 300;
+        }
+
+        .portal-tabs {
+            display: flex;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            padding: 0.3rem;
+            margin-bottom: 2rem;
+            position: relative;
+        }
+
+        .tab-btn {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 0.75rem;
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+            font-size: 0.9rem;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            z-index: 1;
+        }
+
+        .tab-btn.active {
+            color: white;
+            text-shadow: 0 0 10px rgba(255,255,255,0.5);
+        }
+
+        .tab-indicator {
+            position: absolute;
+            top: 0.3rem;
+            bottom: 0.3rem;
+            width: calc(50% - 0.3rem);
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        /* Roles dynamic styling */
+        .portal-farmer .tab-indicator {
+            left: 0.3rem;
+            background: rgba(0, 245, 255, 0.15);
+            border-color: rgba(0, 245, 255, 0.3);
+        }
+        .portal-admin .tab-indicator {
+            left: 50%;
+            background: rgba(255, 0, 119, 0.15);
+            border-color: rgba(255, 0, 119, 0.3);
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+            position: relative;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+        }
+
+        .form-control {
+            width: 100%;
+            background: var(--input-bg);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 1rem 1.2rem;
+            color: white;
+            font-family: 'Inter', sans-serif;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--neon-cyan);
+            background: rgba(0, 245, 255, 0.05);
+            box-shadow: 0 0 0 3px rgba(0, 245, 255, 0.1);
+        }
+
+        .portal-admin .form-control:focus {
+            border-color: #ff0077;
+            background: rgba(255, 0, 119, 0.05);
+            box-shadow: 0 0 0 3px rgba(255, 0, 119, 0.1);
+        }
+
+        .btn-submit {
+            width: 100%;
+            padding: 1rem;
+            border: none;
+            border-radius: 10px;
+            color: white;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            cursor: pointer;
+            background: var(--gradient-primary);
+            box-shadow: 0 10px 20px -10px rgba(0, 245, 255, 0.5);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            margin-top: 1rem;
+        }
+
+        .btn-submit::after {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%; width: 50%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+            animation: shimmer 3s infinite;
+        }
+
+        @keyframes shimmer {
+            100% { left: 200%; }
+        }
+
+        .btn-submit:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 25px -10px rgba(0, 245, 255, 0.7);
+        }
+
+        .btn-submit:active {
+            transform: translateY(1px);
+        }
+
+        .portal-admin .btn-submit {
+            background: var(--gradient-admin);
+            box-shadow: 0 10px 20px -10px rgba(255, 0, 119, 0.5);
+        }
+        .portal-admin .btn-submit:hover {
+            box-shadow: 0 15px 25px -10px rgba(255, 0, 119, 0.7);
+        }
+
+        .form-view {
+            display: none;
+            animation: fadeIn 0.4s ease forwards;
+        }
+
+        .form-view.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .toggle-link {
+            text-align: center;
+            margin-top: 1.5rem;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        .toggle-link a {
+            color: var(--neon-cyan);
+            text-decoration: none;
+            font-weight: 600;
+            transition: color 0.3s ease;
+        }
+
+        .toggle-link a:hover {
+            color: white;
+            text-shadow: 0 0 5px var(--neon-cyan);
+        }
+
+        .portal-admin .auth-card::before {
+            background: linear-gradient(90deg, transparent, #ff0077, transparent);
+        }
+
+        .portal-admin .logo-icon {
+            background: var(--gradient-admin);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 10px rgba(255, 0, 119, 0.5));
+            animation: pulse-admin 3s infinite alternate;
+        }
+
+        @keyframes pulse-admin {
+            0% { filter: drop-shadow(0 0 10px rgba(255, 0, 119, 0.5)); }
+            100% { filter: drop-shadow(0 0 20px rgba(255, 0, 119, 0.8)); }
+        }
+
+        .error-message {
+            color: #ff3b3b;
+            font-size: 0.85rem;
+            text-align: center;
+            margin-bottom: 1rem;
+            background: rgba(255, 59, 59, 0.1);
+            padding: 0.75rem;
+            border-radius: 8px;
+            display: none;
+            border: 1px solid rgba(255, 59, 59, 0.3);
+        }
+
+        /* Demo Credentials Helper */
+        .demo-creds {
+            margin-top: 2rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid rgba(255,255,255,0.05);
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+        .demo-creds h4 {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 0.5rem;
+            color: rgba(255,255,255,0.5);
+        }
+        .demo-creds table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .demo-creds td {
+            padding: 0.3rem 0;
+        }
+        .demo-creds tr td:first-child {
+            color: var(--neon-cyan);
+            font-family: monospace;
+            padding-right: 1rem;
+        }
+        .portal-admin .demo-creds tr td:first-child {
+            color: #ff0077;
+        }
+    </style>
+</head>
+<body class="portal-farmer">
+    
+    <div class="blob-1 bg-blob"></div>
+    <div class="blob-2 bg-blob"></div>
+    <div class="blob-3 bg-blob"></div>
+    <div class="grid-pattern"></div>
+
+    <div class="login-container">
+        <div class="auth-card" id="authCard">
+            
+            <div class="logo-section">
+                <div class="logo-icon">💧</div>
+                <div class="brand-name">Smart Well OS</div>
+                <div class="brand-subtitle">Precision Agriculture & Water Management</div>
+            </div>
+
+            <div class="portal-tabs">
+                <div class="tab-indicator"></div>
+                <button class="tab-btn active" onclick="switchPortal('farmer')">Farmer Access</button>
+                <button class="tab-btn" onclick="switchPortal('admin')">Admin Portal</button>
+            </div>
+
+            <div id="error-box" class="error-message"></div>
+
+            <!-- Farmer Sign In -->
+            <div id="view-farmer-signin" class="form-view active">
+                <form onsubmit="handleLogin(event, 'farmer')">
+                    <div class="form-group">
+                        <label>Username</label>
+                        <input type="text" class="form-control" id="f-user" placeholder="e.g. farmer1" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" class="form-control" id="f-pass" placeholder="••••••••" required>
+                    </div>
+                    <button type="submit" class="btn-submit">ACCESS FARM</button>
+                </form>
+                <div class="toggle-link">
+                    New to Smart Well? <a href="#" onclick="switchView('view-farmer-signup')">Register as Farmer</a>
+                </div>
+            </div>
+
+            <!-- Farmer Sign Up -->
+            <div id="view-farmer-signup" class="form-view">
+                <form onsubmit="handleSignup(event)">
+                    <div class="form-group" style="margin-bottom: 1rem;">
+                        <label>Full Name</label>
+                        <input type="text" class="form-control" id="s-name" placeholder="John Doe" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 1rem;">
+                        <label>Username</label>
+                        <input type="text" class="form-control" id="s-user" placeholder="johndoe123" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 1rem;">
+                        <label>Mobile Number</label>
+                        <input type="tel" class="form-control" id="s-mobile" placeholder="+91 9876543210" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 1rem;">
+                        <label>Password</label>
+                        <input type="password" class="form-control" id="s-pass" placeholder="••••••••" required>
+                    </div>
+                    <button type="submit" class="btn-submit">CREATE ACCOUNT</button>
+                </form>
+                <div class="toggle-link">
+                    Already registered? <a href="#" onclick="switchView('view-farmer-signin')">Sign In</a>
+                </div>
+            </div>
+
+            <!-- Admin Sign In -->
+            <div id="view-admin-signin" class="form-view">
+                <form onsubmit="handleLogin(event, 'admin')">
+                    <div class="form-group">
+                        <label>Admin Email / Username</label>
+                        <input type="text" class="form-control" id="a-user" placeholder="admin@123" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Secure Password</label>
+                        <input type="password" class="form-control" id="a-pass" placeholder="••••••••" required>
+                    </div>
+                    <button type="submit" class="btn-submit">AUTHORIZE ADMIN</button>
+                </form>
+            </div>
+
+            <!-- Demo Help -->
+            <div class="demo-creds" id="demo-creds-box">
+                <h4>System defaults</h4>
+                <table id="demo-table-farmer">
+                    <tr><td>farmer1</td><td>user123</td></tr>
+                    <tr><td>farmer2</td><td>user123</td></tr>
+                    <tr><td>farmer3</td><td>user123</td></tr>
+                </table>
+                <table id="demo-table-admin" style="display:none;">
+                    <tr><td>admin@123</td><td>admin123</td></tr>
+                </table>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        function switchPortal(portal) {
+            const body = document.body;
+            body.className = `portal-${portal}`;
+            
+            const btns = document.querySelectorAll('.tab-btn');
+            btns[0].classList.toggle('active', portal === 'farmer');
+            btns[1].classList.toggle('active', portal === 'admin');
+
+            document.getElementById('error-box').style.display = 'none';
+
+            if (portal === 'farmer') {
+                switchView('view-farmer-signin');
+                document.getElementById('demo-table-farmer').style.display = 'table';
+                document.getElementById('demo-table-admin').style.display = 'none';
+            } else {
+                switchView('view-admin-signin');
+                document.getElementById('demo-table-farmer').style.display = 'none';
+                document.getElementById('demo-table-admin').style.display = 'table';
+            }
+        }
+
+        function switchView(viewId) {
+            document.querySelectorAll('.form-view').forEach(v => {
+                v.classList.remove('active');
+            });
+            document.getElementById(viewId).classList.add('active');
+            document.getElementById('error-box').style.display = 'none';
+        }
+
+        function showError(msg) {
+            const box = document.getElementById('error-box');
+            box.textContent = msg;
+            box.style.display = 'block';
+        }
+
+        async function handleLogin(e, type) {
+            e.preventDefault();
+            const prefix = type === 'farmer' ? 'f' : 'a';
+            const username = document.getElementById(`${prefix}-user`).value;
+            const password = document.getElementById(`${prefix}-pass`).value;
+            
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                
+                const data = await res.json();
+                if (data.success) {
+                    // Redirect is handled by app.py checking the session
+                    // We just need to reload to trigger server-side redirect
+                    window.location.href = data.user.role === 'admin' ? '/admin' : '/';
+                } else {
+                    showError(data.message || 'Invalid credentials');
+                }
+            } catch (err) {
+                showError('Network error occurred. Ensure backend is running.');
+            }
+        }
+
+        async function handleSignup(e) {
+            e.preventDefault();
+            
+            try {
+                const res = await fetch('/api/auth/signup', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        name: document.getElementById('s-name').value,
+                        username: document.getElementById('s-user').value,
+                        mobile: document.getElementById('s-mobile').value,
+                        password: document.getElementById('s-pass').value
+                    })
+                });
+                
+                const data = await res.json();
+                if (data.success) {
+                    window.location.href = '/';
+                } else {
+                    showError(data.message || 'Signup failed');
+                }
+            } catch (err) {
+                showError('Network error occurred.');
+            }
+        }
+    </script>
+</body>
+</html>

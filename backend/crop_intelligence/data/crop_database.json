@@ -1,0 +1,286 @@
+{
+  "Rice": {
+    "scientific_name": "Oryza sativa",
+    "total_duration_days": 120,
+    "water_requirement_mm_season": 900,
+    "soil_types": ["Clay", "Clay Loam"],
+    "climate_zones": ["tropical", "subtropical"],
+    "stages": [
+      {
+        "name": "Sowing",
+        "duration_days": 10,
+        "kc_coefficient": 1.05,
+        "is_critical": false,
+        "critical_reason": null,
+        "water_requirement_mm_day": 4.5
+      },
+      {
+        "name": "Transplanting",
+        "duration_days": 15,
+        "kc_coefficient": 1.10,
+        "is_critical": false,
+        "critical_reason": null,
+        "water_requirement_mm_day": 5.0
+      },
+      {
+        "name": "Vegetative",
+        "duration_days": 30,
+        "kc_coefficient": 1.10,
+        "is_critical": false,
+        "critical_reason": null,
+        "water_requirement_mm_day": 5.5
+      },
+      {
+        "name": "Panicle Initiation",
+        "duration_days": 10,
+        "kc_coefficient": 1.20,
+        "is_critical": true,
+        "critical_reason": "Water stress during panicle initiation reduces grain number. DO NOT skip irrigation.",
+        "water_requirement_mm_day": 6.0
+      },
+      {
+        "name": "Flowering",
+        "duration_days": 10,
+        "kc_coefficient": 1.25,
+        "is_critical": true,
+        "critical_reason": "Most critical stage. Even 1-day water stress causes 30-40% yield loss. Maintain 2-5cm flood.",
+        "water_requirement_mm_day": 6.5
+      },
+      {
+        "name": "Grain Filling",
+        "duration_days": 25,
+        "kc_coefficient": 1.15,
+        "is_critical": true,
+        "critical_reason": "Maintain adequate moisture for grain development. Stress = chalky/empty grains.",
+        "water_requirement_mm_day": 5.8
+      },
+      {
+        "name": "Maturity",
+        "duration_days": 20,
+        "kc_coefficient": 0.70,
+        "is_critical": false,
+        "critical_reason": null,
+        "water_requirement_mm_day": 2.0
+      }
+    ],
+    "disease_profiles": [
+      {
+        "name": "Rice Blast",
+        "scientific": "Magnaporthe oryzae",
+        "triggers": {
+          "HIGH_HUMIDITY": 80,
+          "TEMP_RANGE": [20, 28],
+          "RAIN_MM": 5
+        },
+        "stage_risk_multiplier": {
+          "Vegetative": 0.3,
+          "Panicle Initiation": 0.7,
+          "Flowering": 0.9,
+          "Grain Filling": 0.6
+        },
+        "severity": "CRITICAL",
+        "recommended_treatment": "Tricyclazole 75WP @ 0.6g/L or Isoprothiolane 40EC @ 1.5ml/L",
+        "spray_timing": "Evening, avoid water for 6 hours after spray",
+        "source": "ICAR 2023 Crop Protection Guide"
+      },
+      {
+        "name": "Brown Spot",
+        "scientific": "Bipolaris oryzae",
+        "triggers": {
+          "HIGH_HUMIDITY": 85,
+          "TEMP_RANGE": [25, 32],
+          "RAIN_MM": 3
+        },
+        "stage_risk_multiplier": {
+          "Vegetative": 0.4,
+          "Flowering": 0.7
+        },
+        "severity": "HIGH",
+        "recommended_treatment": "Mancozeb 75WP @ 2g/L",
+        "spray_timing": "Morning, repeat after 10 days if needed",
+        "source": "ICAR 2023 Crop Protection Guide"
+      }
+    ],
+    "economic_data": {
+      "cost_of_cultivation_inr_ha": 52000,
+      "expected_yield_t_ha": 6.2,
+      "msp_inr_quintal": 2183,
+      "msp_year": 2024,
+      "source": "CACP 2024-25"
+    }
+  },
+  "Wheat": {
+    "scientific_name": "Triticum aestivum",
+    "total_duration_days": 120,
+    "water_requirement_mm_season": 450,
+    "soil_types": ["Loam", "Clay Loam"],
+    "climate_zones": ["temperate", "subtropical"],
+    "stages": [
+      {
+        "name": "Germination",
+        "duration_days": 7,
+        "kc_coefficient": 0.3,
+        "is_critical": false,
+        "critical_reason": null,
+        "water_requirement_mm_day": 1.5
+      },
+      {
+        "name": "Tillering",
+        "duration_days": 35,
+        "kc_coefficient": 0.6,
+        "is_critical": false,
+        "critical_reason": null,
+        "water_requirement_mm_day": 3.0
+      },
+      {
+        "name": "Stem Elongation",
+        "duration_days": 25,
+        "kc_coefficient": 0.85,
+        "is_critical": false,
+        "critical_reason": null,
+        "water_requirement_mm_day": 4.5
+      },
+      {
+        "name": "Heading",
+        "duration_days": 10,
+        "kc_coefficient": 1.0,
+        "is_critical": true,
+        "critical_reason": "Critical for grain number and size. Ensure adequate water.",
+        "water_requirement_mm_day": 5.0
+      },
+      {
+        "name": "Flowering",
+        "duration_days": 7,
+        "kc_coefficient": 1.05,
+        "is_critical": true,
+        "critical_reason": "Most sensitive stage. Water stress causes grain sterility.",
+        "water_requirement_mm_day": 5.2
+      },
+      {
+        "name": "Grain Filling",
+        "duration_days": 28,
+        "kc_coefficient": 0.8,
+        "is_critical": true,
+        "critical_reason": "Determines grain weight. Maintain moisture until soft dough stage.",
+        "water_requirement_mm_day": 4.0
+      },
+      {
+        "name": "Maturity",
+        "duration_days": 8,
+        "kc_coefficient": 0.4,
+        "is_critical": false,
+        "critical_reason": null,
+        "water_requirement_mm_day": 1.0
+      }
+    ],
+    "disease_profiles": [
+      {
+        "name": "Rust",
+        "scientific": "Puccinia triticina",
+        "triggers": {
+          "HIGH_HUMIDITY": 80,
+          "TEMP_RANGE": [15, 22],
+          "RAIN_MM": 2
+        },
+        "stage_risk_multiplier": {
+          "Stem Elongation": 0.6,
+          "Flowering": 0.9
+        },
+        "severity": "HIGH",
+        "recommended_treatment": "Propiconazole 25EC @ 1.0ml/L",
+        "spray_timing": "Morning, prevent rain for 2 hours",
+        "source": "ICAR 2023"
+      }
+    ],
+    "economic_data": {
+      "cost_of_cultivation_inr_ha": 38000,
+      "expected_yield_t_ha": 5.0,
+      "msp_inr_quintal": 2275,
+      "msp_year": 2024,
+      "source": "CACP 2024-25"
+    }
+  },
+  "Maize": {
+    "scientific_name": "Zea mays",
+    "total_duration_days": 120,
+    "water_requirement_mm_season": 500,
+    "soil_types": ["Loam", "Clay Loam", "Sandy Loam"],
+    "climate_zones": ["tropical", "subtropical", "temperate"],
+    "stages": [
+      {
+        "name": "Germination",
+        "duration_days": 7,
+        "kc_coefficient": 0.3,
+        "is_critical": false,
+        "critical_reason": null,
+        "water_requirement_mm_day": 1.5
+      },
+      {
+        "name": "Vegetative",
+        "duration_days": 45,
+        "kc_coefficient": 0.6,
+        "is_critical": false,
+        "critical_reason": null,
+        "water_requirement_mm_day": 3.5
+      },
+      {
+        "name": "Tasseling",
+        "duration_days": 8,
+        "kc_coefficient": 1.0,
+        "is_critical": true,
+        "critical_reason": "Critical for pollen formation. Water stress reduces grain set.",
+        "water_requirement_mm_day": 5.0
+      },
+      {
+        "name": "Silking",
+        "duration_days": 6,
+        "kc_coefficient": 1.1,
+        "is_critical": true,
+        "critical_reason": "Most critical stage. Even short water stress prevents kernel development.",
+        "water_requirement_mm_day": 5.5
+      },
+      {
+        "name": "Grain Filling",
+        "duration_days": 40,
+        "kc_coefficient": 0.85,
+        "is_critical": true,
+        "critical_reason": "Determines kernel weight and yield. Maintain moisture.",
+        "water_requirement_mm_day": 4.0
+      },
+      {
+        "name": "Maturity",
+        "duration_days": 14,
+        "kc_coefficient": 0.4,
+        "is_critical": false,
+        "critical_reason": null,
+        "water_requirement_mm_day": 1.0
+      }
+    ],
+    "disease_profiles": [
+      {
+        "name": "Leaf Blight",
+        "scientific": "Bipolaris maydis",
+        "triggers": {
+          "HIGH_HUMIDITY": 85,
+          "TEMP_RANGE": [20, 28],
+          "RAIN_MM": 5
+        },
+        "stage_risk_multiplier": {
+          "Vegetative": 0.5,
+          "Silking": 0.8
+        },
+        "severity": "HIGH",
+        "recommended_treatment": "Mancozeb 75WP @ 2g/L",
+        "spray_timing": "Morning, repeat every 10 days",
+        "source": "ICAR 2023"
+      }
+    ],
+    "economic_data": {
+      "cost_of_cultivation_inr_ha": 42000,
+      "expected_yield_t_ha": 5.5,
+      "msp_inr_quintal": 1870,
+      "msp_year": 2024,
+      "source": "CACP 2024-25"
+    }
+  }
+}

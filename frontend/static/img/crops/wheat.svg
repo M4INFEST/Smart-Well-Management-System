@@ -1,0 +1,23 @@
+<svg width="300" height="200" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="wheatGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#A0522D;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#D2B48C;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <rect width="300" height="200" fill="url(#wheatGrad)"/>
+  <rect y="190" width="300" height="10" fill="#FFB800"/>
+  
+  <!-- Wheat stalks -->
+  <line x1="80" y1="140" x2="90" y2="80" stroke="#DAA520" stroke-width="3"/>
+  <line x1="150" y1="145" x2="150" y2="75" stroke="#FFD700" stroke-width="3"/>
+  <line x1="220" y1="140" x2="210" y2="80" stroke="#DAA520" stroke-width="3"/>
+  
+  <!-- Grain heads -->
+  <circle cx="90" cy="75" r="8" fill="#F0E68C" opacity="0.9"/>
+  <circle cx="150" cy="70" r="8" fill="#FFD700" opacity="0.9"/>
+  <circle cx="210" cy="75" r="8" fill="#F0E68C" opacity="0.9"/>
+  
+  <text x="150" y="70" font-size="48" font-family="Arial" text-anchor="middle" fill="white">🌾</text>
+  <text x="150" y="155" font-size="24" font-family="Arial" font-weight="bold" text-anchor="middle" fill="white">WHEAT</text>
+</svg>
